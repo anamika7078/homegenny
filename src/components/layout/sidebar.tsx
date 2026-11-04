@@ -26,6 +26,7 @@ import {
   Calendar,
   CheckCircle2,
   ClipboardList,
+  Wallet,
   BarChart2,
   TrendingUp,
   Layers,
@@ -143,6 +144,8 @@ const BM_NAV: NavSection[] = [
   {
     section: 'System',
     items: [
+      { href: '/bm/staff-pay', label: 'Staff Pay', icon: Wallet },
+      { href: '/bm/pnl', label: 'Daily P&L', icon: BarChart2 },
       { href: '/monitoring', label: 'Monitoring', icon: Activity },
     ],
   },
@@ -227,6 +230,7 @@ const HR_NAV: NavSection[] = [
     items: [
       { href: '/hr/attendance', label: 'Attendance', icon: Calendar },
       { href: '/hr/muster-rolls', label: 'Muster roll', icon: ClipboardList },
+      { href: '/hr/staff-pay', label: 'Partial Salary Slip', icon: Wallet },
     ],
   },
   {
@@ -279,6 +283,8 @@ const ADMIN_NAV: NavSection[] = [
       { href: '/admin/pipeline', label: 'Pipeline Overview', icon: Activity },
       { href: '/admin/queues', label: 'Queues', icon: ClipboardCheck },
       { href: '/admin/video-certifications', label: 'Video Certifications', icon: Video },
+      { href: '/admin/staff-pay', label: 'Staff Pay', icon: Wallet },
+      { href: '/admin/pnl', label: 'Daily P&L', icon: BarChart2 },
     ],
   },
   {
@@ -333,6 +339,7 @@ const FINANCE_NAV: NavSection[] = [
       { href: '/finance/payroll', label: 'Payroll', icon: DollarSign },
       { href: '/finance/invoices', label: 'Invoices', icon: FileText },
       { href: '/finance/muster-rolls', label: 'Muster roll', icon: ClipboardList },
+      { href: '/finance/staff-pay', label: 'Staff Pay', icon: Wallet },
       { href: '/finance/deposits', label: 'Deposits', icon: TrendingUp },
       { href: '/finance/settlements', label: 'Settlements', icon: DollarSign },
       { href: '/finance/exit-settlements', label: 'Exit Settlements', icon: LogOut },
@@ -348,6 +355,7 @@ const FINANCE_NAV: NavSection[] = [
   {
     section: 'Analytics',
     items: [
+      { href: '/finance/pnl', label: 'Daily P&L', icon: BarChart2 },
       { href: '/finance/analytics', label: 'Analytics', icon: BarChart2 },
       { href: '/finance/audit', label: 'Audit Trail', icon: FileText },
     ],

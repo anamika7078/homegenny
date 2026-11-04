@@ -29,6 +29,9 @@ import {
   HeartPulse,
   Navigation,
   Gauge,
+  CheckCircle2,
+  ClipboardList,
+  Wallet,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -86,6 +89,9 @@ const NAV: { section: string; items: NavItem[] }[] = [
     section: 'Operations',
     items: [
       { href: '/rm/attendance', label: 'Attendance', icon: Calendar },
+      { href: '/rm/attendance-approvals', label: 'Attendance approvals', icon: CheckCircle2 },
+      { href: '/rm/muster-rolls', label: 'Muster roll', icon: ClipboardList },
+      { href: '/rm/staff-pay', label: 'Staff Pay', icon: Wallet },
       { href: '/rm/incidents', label: 'Incidents', icon: AlertTriangle },
       { href: '/rm/reports', label: 'Reports', icon: BarChart3 },
     ],

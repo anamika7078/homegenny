@@ -497,6 +497,24 @@ export interface ApiClient {
   printMusterRoll(clientId: string, month: number, year: number, opts?: { version?: number; audit?: boolean }): Promise<Blob>;
   uploadSignedMusterRoll(formData: FormData): Promise<any>;
   downloadMusterRollScan(rollId: string): Promise<Blob>;
+  // Staff pay ledger
+  searchLedgerStaff(search?: string): Promise<any>;
+  getStaffLedger(staffId: string): Promise<any>;
+  listIncentives(params?: { status?: string; staff_id?: string; month?: number; year?: number }): Promise<any>;
+  addIncentive(data: { staff_id: string; amount: number; reason: string; funded_by: string; placement_id?: string; target_month?: number; target_year?: number }): Promise<any>;
+  cancelIncentive(id: string, reason: string): Promise<any>;
+  listAdvances(params?: { status?: string; staff_id?: string }): Promise<any>;
+  requestAdvance(data: { staff_id: string; amount: number; reason?: string; instalments?: number; earned_from?: string; earned_to?: string }): Promise<any>;
+  approveAdvance(id: string): Promise<any>;
+  rejectAdvance(id: string, reason: string): Promise<any>;
+  cancelAdvance(id: string, reason: string): Promise<any>;
+  payAdvance(id: string, data: { mode: string; reference?: string }): Promise<any>;
+  writeOffAdvance(id: string, reason: string): Promise<any>;
+  getPartialSlip(staffId: string, from: string, to: string): Promise<any>;
+  printPartialSlip(staffId: string, from: string, to: string): Promise<string>;
+  getPnl(params: { from: string; to: string; group: string; branch_id?: string; client_id?: string; staff_id?: string }): Promise<any>;
+  getPnlAttendance(date: string, params?: { branch_id?: string; client_id?: string }): Promise<any>;
+  runPnlSnapshots(from: string, to: string): Promise<any>;
   saveStaffBankAccount(staffId: string, body: {
     account_holder_name: string; account_number: string; ifsc: string; bank_name?: string;
   }): Promise<any>;
@@ -1148,6 +1166,33 @@ export const api: ApiClient = {
   },
   uploadSignedMusterRoll: (formData: FormData) =>
     apiClient.post('/muster-rolls/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  searchLedgerStaff: (search?: string) =>
+    apiClient.get('/finance/staff/search', { params: search ? { search } : {} }),
+  getStaffLedger: (staffId: string) => apiClient.get(`/finance/staff/${staffId}/ledger`),
+  listIncentives: (params = {}) => apiClient.get('/finance/incentives', { params }),
+  addIncentive: (data) => apiClient.post('/finance/incentives', data),
+  cancelIncentive: (id: string, reason: string) => apiClient.post(`/finance/incentives/${id}/cancel`, { reason }),
+  listAdvances: (params = {}) => apiClient.get('/finance/advances', { params }),
+  requestAdvance: (data) => apiClient.post('/finance/advances', data),
+  approveAdvance: (id: string) => apiClient.post(`/finance/advances/${id}/approve`),
+  rejectAdvance: (id: string, reason: string) => apiClient.post(`/finance/advances/${id}/reject`, { reason }),
+  cancelAdvance: (id: string, reason: string) => apiClient.post(`/finance/advances/${id}/cancel`, { reason }),
+  payAdvance: (id: string, data) => apiClient.post(`/finance/advances/${id}/pay`, data),
+  writeOffAdvance: (id: string, reason: string) => apiClient.post(`/finance/advances/${id}/write-off`, { reason }),
+  getPartialSlip: (staffId: string, from: string, to: string) =>
+    apiClient.get(`/finance/staff/${staffId}/partial-slip`, { params: { from, to } }),
+  printPartialSlip: async (staffId: string, from: string, to: string): Promise<string> => {
+    const token = tokenStore.getAccess();
+    const res = await axios.get(`${BASE_URL}/finance/staff/${staffId}/partial-slip/print`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      params: { from, to },
+      responseType: 'text',
+    });
+    return String(res.data);
+  },
+  getPnl: (params) => apiClient.get('/finance/pnl', { params }),
+  getPnlAttendance: (date: string, params = {}) => apiClient.get('/finance/pnl/attendance', { params: { date, ...params } }),
+  runPnlSnapshots: (from: string, to: string) => apiClient.post('/finance/pnl/snapshots/run', { from, to }),
   downloadMusterRollScan: async (rollId: string): Promise<Blob> => {
     const token = tokenStore.getAccess();
     const res = await axios.get(`${BASE_URL}/muster-rolls/${rollId}/scan`, {
