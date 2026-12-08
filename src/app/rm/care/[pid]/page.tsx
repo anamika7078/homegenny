@@ -10,6 +10,7 @@ import { api } from '@/lib/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils/cn';
+import { ProofGallery } from '@/components/rm/proof-gallery';
 
 const TASK_STATUS: Record<string, string> = {
   DONE: 'text-emerald-300',
@@ -294,6 +295,8 @@ export default function PlacementCarePage() {
           </Section>
         </>
       )}
+
+      <ProofGallery placementId={pid} />
 
       <Section title="Instructions from the family">
         {(instructions.data?.items ?? []).length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}

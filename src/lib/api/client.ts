@@ -416,6 +416,7 @@ export interface ApiClient {
   decideInstruction(id: string, body: { decision: 'UPHELD' | 'OVERTURNED'; note: string }): Promise<any>;
   downloadCareReport(placementId: string, month?: string): Promise<Blob>;
   getCareFile(id: string): Promise<Blob>;
+  getCareGallery(placementId: string, params?: { from?: string; to?: string }): Promise<any>;
   // Check-in map
   getCheckins(params?: { date?: string; branch_id?: string }): Promise<any>;
   searchDishes(params?: { q?: string; meal?: string; limit?: number }): Promise<any>;
@@ -1033,6 +1034,7 @@ export const api: ApiClient = {
   downloadCareReport: (pid, month) =>
     apiClient.get(`/care/placements/${pid}/report`, { params: month ? { month } : {}, responseType: 'blob' }) as unknown as Promise<Blob>,
   getCareFile: (id) => apiClient.get(`/care-files/${id}`, { responseType: 'blob' }) as unknown as Promise<Blob>,
+  getCareGallery: (pid, params) => apiClient.get(`/care/placements/${pid}/gallery`, { params }),
   getCheckins: (params) => apiClient.get('/rm/checkins', { params }),
   searchDishes: (params) => apiClient.get('/care/dishes', { params }),
   setClientHomeLocation: (clientId, body) => apiClient.patch(`/rm/clients/${clientId}/home-location`, body),
