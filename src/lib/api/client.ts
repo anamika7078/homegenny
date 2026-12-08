@@ -420,6 +420,9 @@ export interface ApiClient {
   getCheckins(params?: { date?: string; branch_id?: string }): Promise<any>;
   searchDishes(params?: { q?: string; meal?: string; limit?: number }): Promise<any>;
   setClientHomeLocation(clientId: string, body: { lat: number; lng: number }): Promise<any>;
+  // Care proof settings (Admin)
+  getCareSettings(): Promise<any>;
+  updateCareSettings(body: Record<string, unknown>): Promise<any>;
   /** Staff who self-registered from the app and have no RM yet. */
   listUnassignedStaff(): Promise<any>;
   claimStaff(staffId: string): Promise<any>;
@@ -1033,6 +1036,8 @@ export const api: ApiClient = {
   getCheckins: (params) => apiClient.get('/rm/checkins', { params }),
   searchDishes: (params) => apiClient.get('/care/dishes', { params }),
   setClientHomeLocation: (clientId, body) => apiClient.patch(`/rm/clients/${clientId}/home-location`, body),
+  getCareSettings: () => apiClient.get('/admin/care-settings'),
+  updateCareSettings: (body) => apiClient.put('/admin/care-settings', body),
   listUnassignedStaff: () => apiClient.get('/rm/unassigned-staff'),
   claimStaff: (staffId) => apiClient.post(`/rm/unassigned-staff/${staffId}/claim`),
   completeIntake: (staffId, body) => apiClient.post(`/rm/staff/${staffId}/complete-intake`, body),
