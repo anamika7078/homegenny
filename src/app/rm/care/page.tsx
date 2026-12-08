@@ -7,6 +7,8 @@ import { api } from '@/lib/api/client';
 import { RmPageHeader } from '@/components/rm/rm-page-header';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
+import { CareAlertsBanner } from '@/components/rm/care-alerts-banner';
+import { ScoreBadge } from '@/components/rm/care-score';
 
 interface Row {
   placement_id: string;
@@ -21,6 +23,8 @@ interface Row {
     missed_doses_7d: number;
     vital_alerts_7d: number;
     report_today: boolean;
+    score_today?: number | null;
+    score_7d?: number | null;
   };
   cook?: { rating: { avg_7d: number | null; count_7d: number }; meals_logged_today: number };
   instructions: { unread: number; refused_open: number };
@@ -57,6 +61,8 @@ export default function CareCompliancePage() {
           </Link>
         }
       />
+
+      <CareAlertsBanner />
 
       <div className="grid grid-cols-3 gap-3">
         {(['RED', 'AMBER', 'GREEN'] as const).map((h) => (
@@ -106,6 +112,9 @@ export default function CareCompliancePage() {
                       <HeartPulse className="h-3.5 w-3.5" />
                       {r.care.today.done}/{r.care.today.total} today
                       {r.care.plan_version === null ? ' · no plan' : ''}
+                      <span className="ml-2" title="Completion score: today / last 7 days">
+                        <ScoreBadge score={r.care.score_today} /> / <ScoreBadge score={r.care.score_7d} />
+                      </span>
                     </span>
                   ) : null}
                 </div>

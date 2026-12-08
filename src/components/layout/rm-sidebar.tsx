@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ComponentType } from 'react';
-import {
+import { ShieldCheck,
   LayoutDashboard,
   GitBranch,
   Users,
@@ -78,6 +78,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { href: '/rm/requests', label: 'Staff Requests', icon: Inbox },
       { href: '/rm/care', label: 'Daily Care', icon: HeartPulse },
+      { href: '/rm/care/review', label: 'Proof Review', icon: ShieldCheck },
       { href: '/rm/checkins', label: 'Check-ins Map', icon: Navigation },
       { href: '/rm/placements', label: 'Placements', icon: MapPin },
       { href: '/rm/trials', label: 'Trial Monitor', icon: Clock },
@@ -200,7 +201,9 @@ function NavGroup({
   return (
     <div className="space-y-0.5">
       {items.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+        // A more specific sibling (Proof Review under Daily Care) takes the highlight.
+        const active = under(item.href) && !items.some((o) => o.href !== item.href && o.href.startsWith(`${item.href}/`) && under(o.href));
         const Icon = item.icon;
         return (
           <Link

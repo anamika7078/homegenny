@@ -417,6 +417,25 @@ export interface ApiClient {
   downloadCareReport(placementId: string, month?: string): Promise<Blob>;
   getCareFile(id: string): Promise<Blob>;
   getCareGallery(placementId: string, params?: { from?: string; to?: string }): Promise<any>;
+  /** RM/BM/Admin may write the care plan too (D1). Every save is a new version. */
+  saveCarePlan(placementId: string, body: Record<string, unknown>): Promise<any>;
+  uploadCareFile(placementId: string, kind: 'PRESCRIPTION' | 'PHOTO', file: File): Promise<any>;
+  /** Missed medicine doses (today + yesterday) waiting for review, in the caller's scope. */
+  getCareAlerts(): Promise<any>;
+  /** RM/BM/Admin write the household food profile (D1). */
+  saveClientFoodProfile(clientId: string, body: Record<string, unknown>): Promise<any>;
+  /** Proof review queue (C4): flagged, missed and skipped tasks in scope. */
+  getCareReview(params?: { status?: string; type?: string; from?: string; to?: string }): Promise<any>;
+  reviewCareTask(taskId: string, body: { action: 'APPROVE' | 'ESCALATE' | 'EXCEPTION'; note?: string }): Promise<any>;
+  getProofOverrides(placementId: string): Promise<any>;
+  addProofOverride(placementId: string, body: { task_type: string; extra_photos: number; note: string }): Promise<any>;
+  removeProofOverride(placementId: string, id: string): Promise<any>;
+  /** C5: completion score per day (D8) and the average. */
+  getCareScore(placementId: string, params?: { from?: string; to?: string }): Promise<any>;
+  getCareSummary(placementId: string, date?: string): Promise<any>;
+  getCareAudit(placementId: string, params?: { from?: string; to?: string }): Promise<any>;
+  downloadCareAuditReport(placementId: string, week?: string): Promise<Blob>;
+  getStaffAccountability(staffId: string, params?: { from?: string; to?: string }): Promise<any>;
   // Check-in map
   getCheckins(params?: { date?: string; branch_id?: string }): Promise<any>;
   searchDishes(params?: { q?: string; meal?: string; limit?: number }): Promise<any>;
@@ -1035,6 +1054,27 @@ export const api: ApiClient = {
     apiClient.get(`/care/placements/${pid}/report`, { params: month ? { month } : {}, responseType: 'blob' }) as unknown as Promise<Blob>,
   getCareFile: (id) => apiClient.get(`/care-files/${id}`, { responseType: 'blob' }) as unknown as Promise<Blob>,
   getCareGallery: (pid, params) => apiClient.get(`/care/placements/${pid}/gallery`, { params }),
+  saveCarePlan: (pid, body) => apiClient.put(`/care/placements/${pid}/plan`, body),
+  uploadCareFile: (pid, kind, file) => {
+    const form = new FormData();
+    form.append('placement_id', pid);
+    form.append('kind', kind);
+    form.append('file', file);
+    return apiClient.post('/care-files', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+  getCareAlerts: () => apiClient.get('/rm/care/alerts'),
+  saveClientFoodProfile: (clientId, body) => apiClient.put(`/rm/care/clients/${clientId}/food-profile`, body),
+  getCareReview: (params) => apiClient.get('/rm/care/review', { params }),
+  reviewCareTask: (taskId, body) => apiClient.post(`/rm/care/tasks/${taskId}/review`, body),
+  getProofOverrides: (pid) => apiClient.get(`/rm/care/placements/${pid}/proof-overrides`),
+  addProofOverride: (pid, body) => apiClient.post(`/rm/care/placements/${pid}/proof-overrides`, body),
+  removeProofOverride: (pid, id) => apiClient.delete(`/rm/care/placements/${pid}/proof-overrides/${id}`),
+  getCareScore: (pid, params) => apiClient.get(`/care/placements/${pid}/score`, { params }),
+  getCareSummary: (pid, date) => apiClient.get(`/care/placements/${pid}/summary`, { params: date ? { date } : {} }),
+  getCareAudit: (pid, params) => apiClient.get(`/care/placements/${pid}/audit`, { params }),
+  downloadCareAuditReport: (pid, week) =>
+    apiClient.get(`/care/placements/${pid}/audit-report`, { params: week ? { week } : {}, responseType: 'blob' }) as unknown as Promise<Blob>,
+  getStaffAccountability: (staffId, params) => apiClient.get(`/rm/care/staff/${staffId}/accountability`, { params }),
   getCheckins: (params) => apiClient.get('/rm/checkins', { params }),
   searchDishes: (params) => apiClient.get('/care/dishes', { params }),
   setClientHomeLocation: (clientId, body) => apiClient.patch(`/rm/clients/${clientId}/home-location`, body),

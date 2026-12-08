@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils/cn';
 
-interface ProofFile {
+export interface ProofFile {
   id: string;
   kind: 'PHOTO' | 'VIDEO';
   tag: string | null;
@@ -58,7 +58,7 @@ function useFileUrl(id: string | null) {
   return url;
 }
 
-function Thumb({ f, onOpen }: { f: ProofFile; onOpen: () => void }) {
+export function Thumb({ f, onOpen }: { f: ProofFile; onOpen: () => void }) {
   const url = useFileUrl(f.kind === 'PHOTO' ? f.id : null);
   return (
     <button type="button" onClick={onOpen} className="group w-28 text-left" aria-label={`Open ${f.tag ? tc(f.tag) : 'photo'} taken at ${hhmm(f.captured_at ?? f.received_at)}`}>
@@ -84,7 +84,7 @@ function Thumb({ f, onOpen }: { f: ProofFile; onOpen: () => void }) {
   );
 }
 
-function Viewer({ f, onClose }: { f: ProofFile; onClose: () => void }) {
+export function Viewer({ f, onClose }: { f: ProofFile; onClose: () => void }) {
   const url = useFileUrl(f.id);
   return (
     <Modal open onClose={onClose} title={f.tag ? tc(f.tag) : 'Photo'} className="max-w-3xl">

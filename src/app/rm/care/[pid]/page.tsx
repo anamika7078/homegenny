@@ -3,14 +3,18 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Download, ImageIcon, Mic } from 'lucide-react';
+import { ArrowLeft, Download, ImageIcon, Mic, Pencil } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils/cn';
 import { ProofGallery } from '@/components/rm/proof-gallery';
+import { CarePlanEditor } from '@/components/rm/care-plan-editor';
+import { FoodProfileEditor } from '@/components/rm/food-profile-editor';
+import { ProofOverrides } from '@/components/rm/proof-overrides';
+import { AuditTrail, ScoreCard } from '@/components/rm/care-score';
 
 const TASK_STATUS: Record<string, string> = {
   DONE: 'text-emerald-300',
@@ -27,6 +31,20 @@ const INS_STATUS: Record<string, string> = {
 };
 const tc = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+const WEEKDAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const ROLE_LABEL: Record<string, string> = { CLIENT: 'family', RM: 'RM', BM: 'BM', ADMIN: 'Admin' };
+const FLAG_LABEL: Record<string, string> = { LATE: 'Late', PARTIAL_PROOF: 'Proof incomplete', GPS_MISMATCH: 'GPS mismatch', OUTSIDE_WINDOW: 'Photo outside window' };
+/** "every other day from 10 Dec", "Mon, Thu", "" for daily — plus the end date if any. */
+function medCalendar(m: any) {
+  const parts: string[] = [];
+  if (m.frequency === 'ALTERNATE') parts.push(`every other day from ${m.start_date}`);
+  else if (m.frequency === 'WEEKLY') parts.push((m.days_of_week ?? []).map((d: number) => WEEKDAYS[d]).join(', '));
+  else if (m.start_date) parts.push(`from ${m.start_date}`);
+  if (m.end_date) parts.push(`until ${m.end_date}`);
+  return parts.join(' ');
+}
+const fmtWhen = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
 function Section({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -64,12 +82,16 @@ export default function PlacementCarePage() {
   const { pid } = useParams<{ pid: string }>();
   const [date, setDate] = useState(istToday());
   const [month, setMonth] = useState(istToday().slice(0, 7));
+  const [editing, setEditing] = useState(false);
+  const qc = useQueryClient();
 
-  // A placement is either a caretaker's (care plan) or a cook's (menu) — ask both, one answers.
+  // A placement is either a caretaker's (care plan) or a cook's (menu). The food
+  // profile answers for both and says which.
   const plan = useQuery({ queryKey: ['care-plan', pid], queryFn: () => api.getCarePlan(pid), retry: false });
   const profile = useQuery({ queryKey: ['care-food', pid], queryFn: () => api.getPlacementFoodProfile(pid), retry: false });
   const isCare = plan.isSuccess;
-  const isCook = profile.isSuccess;
+  const isCook = profile.isSuccess && profile.data?.series === 'COOK';
+  const [editingFood, setEditingFood] = useState(false);
 
   const day = useQuery({ queryKey: ['care-day', pid, date], queryFn: () => api.getCareDay(pid, date), enabled: isCare });
   const history = useQuery({ queryKey: ['care-history', pid], queryFn: () => api.getCareHistory(pid), enabled: isCare });
@@ -129,14 +151,33 @@ export default function PlacementCarePage() {
       {isCare && (
         <>
           <Section
-            title={p ? `Care plan · v${p.version}` : 'Care plan'}
-            right={p && (
-              <span className={cn('text-xs', plan.data?.staff_acknowledged_at ? 'text-emerald-300' : 'text-amber-300')}>
-                {plan.data?.staff_acknowledged_at ? 'Read by the caretaker' : 'Not yet read by the caretaker'}
-              </span>
+            title={editing ? `Edit care plan${p ? ` · v${p.version}` : ''}` : p ? `Care plan · v${p.version}` : 'Care plan'}
+            right={!editing && (
+              <div className="flex items-center gap-3">
+                {p && (
+                  <span className={cn('text-xs', plan.data?.staff_acknowledged_at ? 'text-emerald-300' : 'text-amber-300')}>
+                    {plan.data?.staff_acknowledged_at ? 'Read by the caretaker' : 'Not yet read by the caretaker'}
+                  </span>
+                )}
+                <Button size="sm" variant="outline" className="gap-1" onClick={() => setEditing(true)}>
+                  <Pencil className="h-3.5 w-3.5" />{p ? 'Edit plan' : 'Write plan'}
+                </Button>
+              </div>
             )}
           >
-            {!p ? (
+            {editing ? (
+              <CarePlanEditor
+                placementId={pid}
+                plan={p ?? null}
+                vitalTypes={plan.data?.vital_types ?? []}
+                onCancel={() => setEditing(false)}
+                onSaved={(data) => {
+                  qc.setQueryData(['care-plan', pid], data);
+                  qc.invalidateQueries({ queryKey: ['care-day', pid] });
+                  setEditing(false);
+                }}
+              />
+            ) : !p ? (
               <p className="text-sm text-muted-foreground">The family has not written a care plan yet.</p>
             ) : (
               <div className="grid gap-4 text-sm md:grid-cols-2">
@@ -153,9 +194,16 @@ export default function PlacementCarePage() {
                   <p className="text-xs font-semibold text-muted-foreground">Medicines</p>
                   {(p.medications ?? []).length === 0 && <p className="text-muted-foreground">None</p>}
                   {(p.medications ?? []).map((m: any) => (
-                    <p key={m.id}>{m.name} {m.dose}{m.unit ? ` ${m.unit}` : ''} · {m.times.join(', ')}{m.food_relation !== 'ANY' ? ` · ${m.food_relation.toLowerCase()} food` : ''}</p>
+                    <p key={m.id}>
+                      {m.name} {m.dose}{m.unit ? ` ${m.unit}` : ''} · {m.times.join(', ')}{m.food_relation !== 'ANY' ? ` · ${m.food_relation.toLowerCase()} food` : ''}
+                      {medCalendar(m) && <span className="text-sky-300"> · {medCalendar(m)}</span>}
+                      {m.prescription_file_id && <span className="ml-1 text-xs text-emerald-300">· prescription</span>}
+                    </p>
                   ))}
                   <p className="pt-2 text-xs font-semibold text-muted-foreground">Checks & activities</p>
+                  {p.night_checks !== undefined && (
+                    <p className="text-xs text-muted-foreground">Night checks: {p.night_checks === true ? 'on' : p.night_checks === false ? 'off' : 'automatic'}</p>
+                  )}
                   {[...(p.vitals ?? []).map((v: any) => `${v.label} · ${v.times.join(', ')}`), ...(p.activities ?? []).map((a: any) => `${a.title} · ${a.times.join(', ')}`)].map((t: string) => <p key={t}>{t}</p>)}
                 </div>
                 {p.changes?.length > 0 && p.version > 1 && (
@@ -167,6 +215,29 @@ export default function PlacementCarePage() {
               </div>
             )}
           </Section>
+
+          {(plan.data?.versions ?? []).length > 0 && !editing && (
+            <Section title="Plan versions">
+              <div className="divide-y divide-white/5 text-sm">
+                {plan.data.versions.map((v: any) => (
+                  <details key={v.id} className="py-2">
+                    <summary className="cursor-pointer list-none">
+                      <span className="font-semibold">v{v.version}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">{fmtWhen(v.created_at)}</span>
+                      <span className="ml-2 text-xs">
+                        by {v.created_by_name ?? (v.created_by_role === 'CLIENT' ? 'the family' : 'system')}
+                        {v.created_by_role ? ` (${ROLE_LABEL[v.created_by_role] ?? v.created_by_role})` : ''}
+                      </span>
+                      {v.status === 'ACTIVE' && <span className="ml-2 text-xs text-emerald-300">current</span>}
+                    </summary>
+                    <div className="mt-1 space-y-0.5 pl-4 text-xs text-muted-foreground">
+                      {(v.changes ?? []).map((c: any, i: number) => <p key={i}>• {c.text}</p>)}
+                    </div>
+                  </details>
+                ))}
+              </div>
+            </Section>
+          )}
 
           <Section
             title="Checklist"
@@ -189,8 +260,19 @@ export default function PlacementCarePage() {
                         {t.value.systolic ? `${t.value.systolic}/${t.value.diastolic}` : t.value.value} {t.value.unit ?? ''}
                       </span>
                     )}
+                    {t.consumption && (
+                      <span className={cn('ml-2 text-xs font-semibold', t.consumption === 'NOT_CONSUMED' ? 'text-rose-300' : t.consumption === 'PARTIAL' ? 'text-amber-300' : 'text-emerald-300')}>
+                        {t.consumption === 'NOT_CONSUMED' ? `Not eaten — ${tc(t.not_consumed_reason ?? '')}` : t.consumption === 'PARTIAL' ? 'Ate part' : 'Ate all'}
+                      </span>
+                    )}
                     {t.skip_reason && <span className="ml-2 text-xs text-amber-300">“{t.skip_reason}”</span>}
                     {t.notes && <span className="ml-2 text-xs text-muted-foreground">{t.notes}</span>}
+                    {(t.flags ?? []).filter((f: string) => f !== 'MISSED').map((f: string) => (
+                      <span key={f} className="ml-2 rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">{FLAG_LABEL[f] ?? tc(f)}</span>
+                    ))}
+                    {(t.photo_file_ids ?? []).length > 0 && (
+                      <div className="mt-1 flex gap-1">{t.photo_file_ids.slice(0, 4).map((f: string) => <FileThumb key={f} id={f} kind="PHOTO" />)}</div>
+                    )}
                   </div>
                   <span className={cn('text-xs font-semibold', TASK_STATUS[t.status])}>{tc(t.status)}{t.value?.late ? ' (late)' : ''}</span>
                 </div>
@@ -209,6 +291,8 @@ export default function PlacementCarePage() {
               </div>
             )}
           </Section>
+
+          <ScoreCard placementId={pid} staffId={plan.data?.staff?.id} />
 
           <Section title={`Last 7 days · medicines ${history.data?.medication_adherence_pct ?? '—'}% on time`}>
             <div className="flex flex-wrap gap-2">
@@ -231,23 +315,63 @@ export default function PlacementCarePage() {
         </>
       )}
 
+      {profile.isSuccess && (
+        <Section
+          title={`Food profile${profile.data?.profile ? ` · v${profile.data.profile.version}` : ''}`}
+          right={!editingFood && (
+            <div className="flex items-center gap-3">
+              {!profile.data?.food_chart?.allergies_declared && (
+                <span className="rounded-md bg-rose-500/20 px-2 py-0.5 text-xs font-semibold text-rose-300">Allergies not declared</span>
+              )}
+              <Button size="sm" variant="outline" className="gap-1" onClick={() => setEditingFood(true)}>
+                <Pencil className="h-3.5 w-3.5" />{profile.data?.profile ? 'Edit' : 'Fill in'}
+              </Button>
+            </div>
+          )}
+        >
+          {editingFood ? (
+            <FoodProfileEditor
+              clientId={profile.data?.client?.id}
+              profile={profile.data?.profile ?? null}
+              onCancel={() => setEditingFood(false)}
+              onSaved={() => {
+                profile.refetch();
+                qc.invalidateQueries({ queryKey: ['care-day', pid] });
+                setEditingFood(false);
+              }}
+            />
+          ) : !profile.data?.profile ? (
+            <p className="text-sm text-muted-foreground">The family has not filled the food profile yet.</p>
+          ) : (
+            <div className="space-y-3 text-sm">
+              <div className="flex flex-wrap gap-1.5">
+                {(profile.data.food_chart?.red ?? []).map((r: any, i: number) => (
+                  <span key={`r${i}`} className="rounded-md border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-xs text-rose-200">{r.label}: {r.item}</span>
+                ))}
+                {(profile.data.food_chart?.amber ?? []).map((r: any, i: number) => (
+                  <span key={`a${i}`} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-200">{r.label}: {r.item}</span>
+                ))}
+                {profile.data.profile.no_known_allergies && <span className="rounded-md border border-emerald-500/40 px-2 py-0.5 text-xs text-emerald-300">No known allergies</span>}
+              </div>
+              <div className="grid gap-1 sm:grid-cols-2">
+                <p>Diet: {tc(profile.data.profile.diet_type ?? '—')}{profile.data.profile.texture ? ` · ${tc(profile.data.profile.texture)} texture` : ''}</p>
+                <p>Spice: {profile.data.profile.spice_level ?? '—'}/5 · Salt: {profile.data.profile.salt ?? '—'} · Oil: {profile.data.profile.oil ?? '—'}</p>
+                <p>Meal times: {Object.entries(profile.data.profile.meal_times ?? {}).map(([m, t]) => `${tc(m)} ${t}`).join(', ') || '—'}</p>
+                {isCook && <p>Cuisines: {(profile.data.profile.cuisines ?? []).join(', ') || '—'} · People: {profile.data.profile.family_size ?? '—'}</p>}
+                {profile.data.profile.medical_diet_notes && <p className="sm:col-span-2">Medical: {profile.data.profile.medical_diet_notes}</p>}
+              </div>
+              {isCare && (
+                <p className={cn('text-xs', profile.data.allergy_ack_today ? 'text-emerald-300' : 'text-amber-300')}>
+                  {profile.data.allergy_ack_today ? 'The caretaker acknowledged today’s food chart' : 'The caretaker has not acknowledged today’s food chart'}
+                </p>
+              )}
+            </div>
+          )}
+        </Section>
+      )}
+
       {isCook && (
         <>
-          <Section title={`Food profile${profile.data?.profile ? ` · v${profile.data.profile.version}` : ''}`}>
-            {!profile.data?.profile ? (
-              <p className="text-sm text-muted-foreground">The family has not filled the food profile yet.</p>
-            ) : (
-              <div className="grid gap-1 text-sm sm:grid-cols-2">
-                <p>Diet: {tc(profile.data.profile.diet_type ?? '—')}</p>
-                <p>Spice: {profile.data.profile.spice_level ?? '—'}/5 · Salt: {profile.data.profile.salt ?? '—'} · Oil: {profile.data.profile.oil ?? '—'}</p>
-                <p>Health: {(profile.data.profile.health_conditions ?? []).map(tc).join(', ') || '—'}</p>
-                <p className="text-rose-300">Allergies: {(profile.data.profile.allergies ?? []).join(', ') || '—'}</p>
-                <p>Cuisines: {(profile.data.profile.cuisines ?? []).join(', ') || '—'}</p>
-                <p>People: {profile.data.profile.family_size ?? '—'}</p>
-              </div>
-            )}
-          </Section>
-
           <Section title={`Menu · ${menu.data?.week_start ?? ''} to ${menu.data?.week_end ?? ''}`}>
             {(menu.data?.items ?? []).length === 0 && <p className="text-sm text-muted-foreground">No menu set for this week.</p>}
             <div className="divide-y divide-white/5">
@@ -297,6 +421,8 @@ export default function PlacementCarePage() {
       )}
 
       <ProofGallery placementId={pid} />
+      {isCare && <ProofOverrides placementId={pid} />}
+      {isCare && <AuditTrail placementId={pid} />}
 
       <Section title="Instructions from the family">
         {(instructions.data?.items ?? []).length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
