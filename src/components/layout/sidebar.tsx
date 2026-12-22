@@ -238,6 +238,7 @@ const HR_NAV: NavSection[] = [
     section: 'Communications',
     items: [
       { href: '/hr/notifications', label: 'Notifications', icon: Bell },
+      { href: '/hr/account-deletions', label: 'Account deletions', icon: ShieldCheck },
     ],
   },
 ];
@@ -294,7 +295,7 @@ const ADMIN_NAV: NavSection[] = [
     items: [
       { href: '/admin/analytics', label: 'Analytics', icon: BarChart2 },
       { href: '/admin/audit-logs', label: 'Audit Logs', icon: FileText },
-      { href: '/admin/privacy', label: 'Privacy (DPDP)', icon: ShieldCheck },
+      { href: '/admin/privacy', label: 'Account deletions', icon: ShieldCheck },
       { href: '/admin/system-health', label: 'System Health', icon: Activity },
     ],
   },

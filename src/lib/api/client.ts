@@ -6,8 +6,9 @@ import type { StaffAttendanceStatus } from '@/lib/types';
 // For production:  NEXT_PUBLIC_API_URL=https://api.homegenny.com/api/v1
 export const BASE_URL =
   process.env['NEXT_PUBLIC_API_URL'] ||
+  // Render was retired on 2026-09-21: without the build setting, use this site's own /api (nginx sends it to the backend).
   (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
-    ? 'https://homegennyserver-po5u.onrender.com/api/v1'
+    ? `${window.location.origin}/api/v1`
     : 'http://localhost:3001/api/v1');
 
 // Local video storage mode (VIDEO_STORAGE_MODE=local on the server) returns
@@ -686,6 +687,11 @@ export interface ApiClient {
 
   submitAdminDeleteRequest(body: Record<string, unknown>): Promise<any>;
   getAdminPrivacyRequests(): Promise<any>;
+
+  /** Account deletion queue (QA WP1.12): Admin and HR. */
+  getAccountDeletions(status?: string): Promise<any>;
+  completeAccountDeletion(id: string, note?: string): Promise<any>;
+  rejectAccountDeletion(id: string, note: string): Promise<any>;
 
   // Admin Dual-Approval endpoints
   getAdminApprovals(): Promise<any>;
@@ -1475,6 +1481,10 @@ export const api: ApiClient = {
 
   submitAdminDeleteRequest: (body: Record<string, unknown>) => apiClient.post('/admin/privacy/delete-request', body),
   getAdminPrivacyRequests: () => apiClient.get('/admin/privacy/requests'),
+
+  getAccountDeletions: (status?: string) => apiClient.get('/admin/account-deletions', { params: status ? { status } : {} }),
+  completeAccountDeletion: (id: string, note?: string) => apiClient.post(`/admin/account-deletions/${id}/complete`, { note }),
+  rejectAccountDeletion: (id: string, note: string) => apiClient.post(`/admin/account-deletions/${id}/reject`, { note }),
 
   // Admin Dual-Approval endpoints
   getAdminApprovals: () => apiClient.get('/admin/approvals'),
