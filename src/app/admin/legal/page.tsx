@@ -9,13 +9,16 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api/client';
 
 interface Doc {
-  type: 'TERMS' | 'PRIVACY'; version: number; title: string; published_at: string; body_md: string; body_html: string;
+  type: DocType; version: number; title: string; published_at: string; body_md: string; body_html: string;
   is_current: boolean; published_by: string | null; accepted_count: number;
 }
 interface Consent {
   id: string; type: string; version: number; context: string; staff_request_id: string | null; ip: string | null;
   accepted_at: string; user: { name: string; phone: string; role: string };
 }
+type DocType = 'CLIENT_TERMS' | 'STAFF_TERMS' | 'PRIVACY';
+const DOC_LABEL: Record<DocType, string> = { CLIENT_TERMS: 'Terms for Clients', STAFF_TERMS: 'Terms for Staff', PRIVACY: 'Privacy Policy' };
+const DOC_PAGE: Record<DocType, string> = { CLIENT_TERMS: '/terms', STAFF_TERMS: '/terms/staff', PRIVACY: '/privacy' };
 interface Settings { consent_gate_enabled: boolean; period_approval_required: boolean }
 
 const field = 'rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm text-foreground';
@@ -50,7 +53,7 @@ function Switch({ on, onChange, disabled }: { on: boolean; onChange: (v: boolean
   );
 }
 
-function DocEditor({ type, current }: { type: 'TERMS' | 'PRIVACY'; current: Doc | undefined }) {
+function DocEditor({ type, current }: { type: DocType; current: Doc | undefined }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
@@ -64,7 +67,7 @@ function DocEditor({ type, current }: { type: 'TERMS' | 'PRIVACY'; current: Doc 
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  const label = type === 'TERMS' ? 'Terms & Conditions' : 'Privacy Policy';
+  const label = DOC_LABEL[type];
   return (
     <Card>
       <CardHeader>
@@ -79,7 +82,7 @@ function DocEditor({ type, current }: { type: 'TERMS' | 'PRIVACY'; current: Doc 
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          <a href={type === 'TERMS' ? '/terms' : '/privacy'} target="_blank" rel="noreferrer"><Button variant="outline">Open public page</Button></a>
+          <a href={DOC_PAGE[type]} target="_blank" rel="noreferrer"><Button variant="outline">Open public page</Button></a>
           {!editing && (
             <Button onClick={() => { setText(current?.body_md ?? ''); setPreview(false); setEditing(true); }}>Edit & publish new version</Button>
           )}
@@ -136,7 +139,7 @@ export default function AdminLegalPage() {
       <div>
         <h1 className="text-2xl font-bold">Terms & Consent</h1>
         <p className="text-sm text-muted-foreground">
-          The Terms & Conditions and Privacy Policy app users agree to (at sign-up, when a version changes, and on every staff request), and who agreed.
+          The Terms & Conditions (separate for clients and for staff) and the Privacy Policy that app users agree to — at sign-up, when a version changes, and (clients) on every staff request — and who agreed.
         </p>
       </div>
 
@@ -165,8 +168,9 @@ export default function AdminLegalPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <DocEditor type="TERMS" current={current('TERMS')} />
+      <div className="grid gap-4">
+        <DocEditor type="CLIENT_TERMS" current={current('CLIENT_TERMS')} />
+        <DocEditor type="STAFF_TERMS" current={current('STAFF_TERMS')} />
         <DocEditor type="PRIVACY" current={current('PRIVACY')} />
       </div>
 
@@ -177,7 +181,8 @@ export default function AdminLegalPage() {
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or phone" aria-label="Search" className={`${field} min-w-[220px]`} />
             <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Document" className={field}>
               <option value="">Both documents</option>
-              <option value="TERMS">Terms & Conditions</option>
+              <option value="CLIENT_TERMS">Terms for Clients</option>
+              <option value="STAFF_TERMS">Terms for Staff</option>
               <option value="PRIVACY">Privacy Policy</option>
             </select>
           </div>
@@ -191,7 +196,7 @@ export default function AdminLegalPage() {
                   <tr key={c.id} className="border-t border-white/5">
                     <td className="py-2 pr-3 whitespace-nowrap">{when(c.accepted_at)}</td>
                     <td className="pr-3">{c.user.name} <span className="text-xs text-muted-foreground">{c.user.phone} · {c.user.role}</span></td>
-                    <td className="pr-3">{c.type === 'TERMS' ? 'Terms' : 'Privacy'} v{c.version}</td>
+                    <td className="pr-3">{DOC_LABEL[c.type as DocType] ?? c.type} v{c.version}</td>
                     <td className="pr-3">{CONTEXT[c.context] ?? c.context}</td>
                     <td className="text-xs text-muted-foreground">{c.ip ?? '—'}</td>
                   </tr>

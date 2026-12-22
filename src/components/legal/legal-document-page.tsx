@@ -11,16 +11,25 @@ interface LegalDoc { type: string; version: number; title: string; updated_at: s
  * API (Admin → Terms & Consent publishes new versions), so the website, the
  * app and what people agreed to are always the same version.
  */
-export function LegalDocumentPage({ type }: { type: 'terms' | 'privacy' }) {
+export function LegalDocumentPage({ type }: { type: 'client-terms' | 'staff-terms' | 'privacy' }) {
   const q = useQuery({ queryKey: ['legal', type], queryFn: () => api.getLegalDocument(type) as Promise<LegalDoc> });
   const doc = q.data;
-  const other = type === 'terms' ? { href: '/privacy', label: 'Privacy Policy' } : { href: '/terms', label: 'Terms & Conditions' };
+  const tabs = [
+    { key: 'client-terms', href: '/terms', label: 'Terms for Clients' },
+    { key: 'staff-terms', href: '/terms/staff', label: 'Terms for Staff' },
+    { key: 'privacy', href: '/privacy', label: 'Privacy Policy' },
+  ];
   return (
     <main className="min-h-screen bg-white text-slate-800">
       <div className="mx-auto max-w-3xl px-5 py-10">
         <div className="mb-8 flex items-center justify-between gap-4 border-b border-slate-200 pb-4">
           <span className="text-lg font-bold text-[#FF5A1F]">HomeGenny</span>
-          <Link href={other.href} className="text-sm font-medium text-slate-600 hover:text-[#FF5A1F]">{other.label} →</Link>
+          <nav className="flex flex-wrap gap-3 text-sm">
+            {tabs.map((t) => (
+              <Link key={t.key} href={t.href}
+                className={t.key === type ? 'font-semibold text-[#FF5A1F]' : 'font-medium text-slate-600 hover:text-[#FF5A1F]'}>{t.label}</Link>
+            ))}
+          </nav>
         </div>
         {q.isLoading && <p className="text-slate-500">Loading…</p>}
         {q.isError && <p className="text-rose-600">This page could not be loaded. Please try again in a moment.</p>}

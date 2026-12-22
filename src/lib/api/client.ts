@@ -322,7 +322,7 @@ export interface ApiClient {
   // Week / month approval cards (RM) and Terms & consent (public + Admin)
   getRmPeriodCards(params: { period: 'week' | 'month'; from?: string; month?: string; client_id?: string }): Promise<any>;
   approvePeriodOnBehalf(body: { placement_id: string; period: 'week' | 'month'; from?: string; month?: string; note: string }): Promise<any>;
-  getLegalDocument(type: 'terms' | 'privacy'): Promise<any>;
+  getLegalDocument(type: 'client-terms' | 'staff-terms' | 'privacy'): Promise<any>;
   getAdminLegalDocuments(): Promise<any>;
   publishLegalDocument(body: { type: string; title?: string; body_md: string }): Promise<any>;
   getAdminConsents(params: { type?: string; search?: string; limit?: number }): Promise<any>;
