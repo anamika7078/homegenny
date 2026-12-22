@@ -384,6 +384,7 @@ export interface ApiClient {
   commentOnIncident(id: string, body: string): Promise<any>;
   setIncidentLegalHold(id: string, hold: boolean): Promise<any>;
   getRmShifts(status?: string): Promise<any>;
+  getRmNoShows(): Promise<any>;
   reviewRmShift(id: string, body: { action: string; notes?: string }): Promise<any>;
   getRmLocations(): Promise<any>;
   getRmAttendance(params: { branchId: string; month: number; year: number; branchCode?: string }): Promise<any>;
@@ -1040,6 +1041,7 @@ export const api: ApiClient = {
     apiClient.post(`/incidents/${id}/comment`, { body }),
   setIncidentLegalHold: (id: string, hold: boolean) =>
     apiClient.post(`/incidents/${id}/legal-hold`, { hold }),
+  getRmNoShows: () => apiClient.get('/rm/no-shows'),
   getRmShifts: (status?: string) =>
     apiClient.get('/rm/shifts', { params: status ? { status } : {} }),
   reviewRmShift: (id, body) => apiClient.patch(`/rm/shifts/${id}/review`, body),
