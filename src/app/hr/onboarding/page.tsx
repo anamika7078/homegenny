@@ -106,6 +106,13 @@ export default function HrOnboardingPage() {
       // The RM who has carried this candidate since S2 is the reporting
       // manager, and the list already hands us their name.
       reportingManager: candidate?.assignedRm?.fullName ?? '',
+      // What the staff member filled in their own profile (QA WP3.11).
+      address: candidate?.address ?? '',
+      dateOfBirth: candidate?.dateOfBirth ? String(candidate.dateOfBirth).slice(0, 10) : '',
+      gender: candidate?.profile?.gender ? String(candidate.profile.gender).charAt(0).toUpperCase() + String(candidate.profile.gender).slice(1).toLowerCase() : EMPTY_FORM.gender,
+      city: candidate?.profile?.city ?? '',
+      state: candidate?.profile?.state ?? '',
+      pincode: candidate?.profile?.pincode ?? '',
     });
     setSelected(candidate);
   };
@@ -354,8 +361,8 @@ export default function HrOnboardingPage() {
                 </div>
               )}
 
-              {/* Intake stores one free-text address, so city/state/pincode have
-                  to be entered here or the employee record carries NOT_SET. */}
+              {/* Filled from the staff member's own profile (city, pincode, and the
+                  state that pincode belongs to); check and correct if needed. */}
               {[
                 { key: 'city', label: 'City' },
                 { key: 'state', label: 'State' },

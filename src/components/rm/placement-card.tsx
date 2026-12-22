@@ -29,6 +29,8 @@ export interface Placement {
   placement_type?: 'PERMANENT' | 'TEMPORARY';
   staff_code?: string;
   series?: string;
+  /** False until HR has made the employee record (QA WP3.11). */
+  hr_onboarded?: boolean | null;
   staff_name?: string;
   client_name?: string;
   staff_salary: number | string | null;
@@ -701,6 +703,14 @@ export function PlacementCard({
             {p.series && (
               <span className={`text-[9px] font-bold uppercase border rounded-full px-2 py-0.5 ${SERIES_CLR[p.series] ?? 'bg-white/5 border-white/10 text-muted-foreground'}`}>
                 {p.series}
+              </span>
+            )}
+            {p.hr_onboarded === false && ['TRIAL', 'CONFIRMED'].includes(String(p.status)) && (
+              <span
+                title="HR has not made the employee record yet — payslips and documents wait for it. HR finishes it under HR → Onboarding."
+                className="text-[9px] font-bold uppercase border rounded-full px-2 py-0.5 border-amber-500/40 bg-amber-500/10 text-amber-300"
+              >
+                HR onboarding pending
               </span>
             )}
             <span className="text-[9px] font-bold uppercase border rounded-full px-2 py-0.5 bg-white/5 border-white/10 text-muted-foreground">
