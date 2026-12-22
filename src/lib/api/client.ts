@@ -403,6 +403,9 @@ export interface ApiClient {
   attachStaffRequestClient(id: string, clientId: string): Promise<any>;
   linkStaffRequestPlacement(id: string, placementId: string): Promise<any>;
   cancelStaffRequest(id: string, reason: string): Promise<any>;
+  listReplacements(status?: string): Promise<any>;
+  convertReplacement(id: string, body?: Record<string, unknown>): Promise<any>;
+  rejectReplacement(id: string, note: string): Promise<any>;
   // Daily care (Phases C–E)
   getCareCompliance(): Promise<any>;
   getRmSnapshot(params?: { date?: string; series?: string; branch_id?: string }): Promise<any>;
@@ -1045,6 +1048,9 @@ export const api: ApiClient = {
   attachStaffRequestClient: (id, clientId) => apiClient.patch(`/rm/staff-requests/${id}/client`, { client_id: clientId }),
   linkStaffRequestPlacement: (id, placementId) => apiClient.post(`/rm/staff-requests/${id}/link-placement`, { placement_id: placementId }),
   cancelStaffRequest: (id, reason) => apiClient.post(`/rm/staff-requests/${id}/cancel`, { reason }),
+  listReplacements: (status) => apiClient.get('/rm/replacements', { params: status ? { status } : {} }),
+  convertReplacement: (id, body) => apiClient.post(`/rm/replacements/${id}/convert`, body ?? {}),
+  rejectReplacement: (id, note) => apiClient.post(`/rm/replacements/${id}/reject`, { note }),
   getCareCompliance: () => apiClient.get('/rm/care/compliance'),
   getRmSnapshot: (params) => apiClient.get('/rm/snapshot', { params }),
   getCarePlan: (pid) => apiClient.get(`/care/placements/${pid}/plan`),

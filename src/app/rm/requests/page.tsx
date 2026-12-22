@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus, Clock, Inbox } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { RmPageHeader } from '@/components/rm/rm-page-header';
+import { ReplacementQueue } from '@/components/rm/replacement-queue';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
 import { REQUEST_STATUS, SOURCE_LABEL, type StaffRequestStatus } from '@/lib/staff-requests';
@@ -91,6 +92,8 @@ export default function StaffRequestsPage() {
           </button>
         ))}
       </div>
+
+      <ReplacementQueue />
 
       {breached > 0 && (
         <div className="flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
