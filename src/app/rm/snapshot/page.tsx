@@ -48,6 +48,7 @@ interface Deployment {
     check_in: string | null;
     check_out: string | null;
     late_by_min: number | null;
+    late_text?: string | null;
     far: boolean | null;
     distance_m: number | null;
     care: { total: number; done: number; missed: number; missed_meds: number; vital_alerts: number } | null;
@@ -387,7 +388,7 @@ function DeploymentRow({ r }: { r: Deployment }) {
           )}
         >
           {ATTENDANCE[t.attendance] ?? t.attendance}
-          {t.late_by_min ? ` (${t.late_by_min} min)` : ''}
+          {t.late_by_min ? ` (${t.late_text ?? `${t.late_by_min} min`})` : ''}
         </p>
         <p className="text-muted-foreground">
           {t.check_in ? `in ${t.check_in}` : ''}

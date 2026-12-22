@@ -156,6 +156,10 @@ export default function StaffRequestDetailPage() {
       type: req.placement_type,
       // A 24-hour request is a live-in: the placement form opens on 24×7 Live-in.
       ...(Number(req.shift_hours) >= 24 ? { liveIn: '1' } : {}),
+      // The booking's own date, time and hours fill the placement form (QA WP2.6).
+      ...(req.start_date ? { startDate: req.start_date } : {}),
+      ...(req.start_time ? { startTime: req.start_time } : {}),
+      ...(req.duration_min ? { hours: String(req.duration_min / 60) } : req.shift_hours ? { hours: String(req.shift_hours) } : {}),
     })}`;
 
   return (

@@ -30,7 +30,11 @@ function NewPlacementModal({
   creating: boolean;
   initialStaffId?: string | null;
   /** Opened from a staff request (/rm/requests/[id]): the client and terms come from it. */
-  fromRequest?: { id: string; requestNo: string; clientId: string; clientName: string; placementType: 'PERMANENT' | 'TEMPORARY'; liveIn?: boolean } | null;
+  fromRequest?: {
+    id: string; requestNo: string; clientId: string; clientName: string; placementType: 'PERMANENT' | 'TEMPORARY'; liveIn?: boolean;
+    /** The booking's start date (YYYY-MM-DD), start time (HH:MM) and hours a day. */
+    startDate?: string; startTime?: string; hours?: number;
+  } | null;
   /** "staffId::clientId" for every TRIAL/CONFIRMED placement — one staff member
    *  may work at many clients, but not twice at the same one. */
   activePairs: Set<string>;
@@ -80,8 +84,14 @@ function NewPlacementModal({
     setEsicOn(!isPerDuty);
     setPfOn(!isPerDuty);
   }, [isPerDuty]);
-  // HH:MM the shift starts. Left empty for a request, the backend takes the booking's time.
-  const [shiftStart, setShiftStart] = useState('');
+  // HH:MM the shift starts, and the first day (QA WP2.6): from the booking when
+  // there is one, so the placement starts when the family asked, not today.
+  const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  const [shiftStart, setShiftStart] = useState(fromRequest?.startTime ?? '');
+  const [startDate, setStartDate] = useState(
+    fromRequest?.startDate && fromRequest.startDate > todayIst ? fromRequest.startDate : todayIst,
+  );
+  const dayHours = fromRequest?.hours && fromRequest.hours > 0 && fromRequest.hours < 24 ? fromRequest.hours : 4;
 
   // Why this staff member can't take the placement being made, if they can't: a
   // permanent placement is always their only one, so an active one rules out anything
@@ -159,6 +169,7 @@ function NewPlacementModal({
       ...(fromRequest ? { staff_request_id: fromRequest.id } : {}),
       ...(confirmNow ? { status: 'CONFIRMED' } : {}),
       ...(shiftStart ? { shift_start: shiftStart } : {}),
+      trial_start_date: startDate,
       esic_applicable: esicOn,
       pf_applicable: pfOn,
       ...(isPerDuty
@@ -410,9 +421,9 @@ function NewPlacementModal({
             </div>
             {rateNum && feePerHourNum ? (
               <p className="col-span-2 text-[11px] text-[#8D9AB5]">
-                A 4-hour day bills this client{' '}
+                A {dayHours}-hour day{fromRequest?.hours ? ' (as booked)' : ''} bills this client{' '}
                 <span className="text-[#E8EDF8] font-semibold">
-                  ₹{(4 * (rateNum + feePerHourNum)).toLocaleString('en-IN')}
+                  ₹{Math.round(dayHours * (rateNum + feePerHourNum)).toLocaleString('en-IN')}
                 </span>{' '}
                 before statutory and GST. The invoice is raised on attendance.
               </p>
@@ -429,6 +440,21 @@ function NewPlacementModal({
         )}
 
         <div className="space-y-1.5">
+          <label htmlFor="input-start-date" className="text-xs font-semibold text-[#8D9AB5]">First day</label>
+          <input
+            id="input-start-date"
+            type="date"
+            min={todayIst}
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value || todayIst)}
+            className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-[#E8EDF8] focus:outline-none focus:border-[#FF5A1F]/50"
+          />
+          <p className="text-[10px] text-[#8D9AB5]">
+            {fromRequest?.startDate ? `From the booking (${fromRequest.startDate}). ` : ''}Care tasks and attendance start on this day.
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
           <label htmlFor="input-shift-start" className="text-xs font-semibold text-[#8D9AB5]">Shift starts at</label>
           <input
             id="input-shift-start"
@@ -438,7 +464,7 @@ function NewPlacementModal({
             className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-[#E8EDF8] focus:outline-none focus:border-[#FF5A1F]/50"
           />
           <p className="text-[10px] text-[#8D9AB5]">
-            {fromRequest ? 'Leave empty to use the time from the request. ' : ''}Used to show late check-ins on the Staff Snapshot.
+            {fromRequest?.startTime ? `From the booking (${fromRequest.startTime}). ` : fromRequest ? 'Leave empty to use the time from the request. ' : ''}Used for late check-ins and no-show alerts.
           </p>
         </div>
 
@@ -509,6 +535,9 @@ export default function PlacementsPage() {
           clientName: searchParams.get('clientName') ?? 'Client',
           placementType: (searchParams.get('type') === 'TEMPORARY' ? 'TEMPORARY' : 'PERMANENT') as 'PERMANENT' | 'TEMPORARY',
           liveIn: searchParams.get('liveIn') === '1',
+          startDate: searchParams.get('startDate') ?? undefined,
+          startTime: searchParams.get('startTime') ?? undefined,
+          hours: searchParams.get('hours') ? Number(searchParams.get('hours')) : undefined,
         }
       : null;
   const [showNewModal, setShowNewModal] = useState(false);
