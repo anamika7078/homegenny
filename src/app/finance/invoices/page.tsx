@@ -129,6 +129,9 @@ export default function InvoicesPage() {
   const [selected, setSelected]     = useState<any | null>(null);
   // Rejecting an unsent invoice: the reason box opens inside the detail modal.
   const [rejecting, setRejecting]   = useState(false);
+  // Days the family has not confirmed: approval waits, or Finance gives a reason per day (QA WP3.1).
+  const [openDaysFor, setOpenDaysFor] = useState<{ id: string; days: any[] } | null>(null);
+  const [overrideReasons, setOverrideReasons] = useState<Record<string, string>>({});
   const [rejectReason, setRejectReason] = useState('');
   // Correcting an invoice the client already has: preview first, then apply.
   const [correction, setCorrection] = useState<any | null>(null);
@@ -270,17 +273,26 @@ export default function InvoicesPage() {
     setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   const btnGhost = 'px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-sm font-semibold transition disabled:opacity-50';
 
-  const handleApprove = async (id: string) => {
+  const handleApprove = async (id: string, overrides?: { attendance_id: string; reason: string }[]) => {
     setActioning(id + '_approve');
     try {
-      const res: any = await api.approveFinanceInvoice(id);
+      const res: any = await api.approveFinanceInvoice(id, overrides);
       const released = res?.payslips_released ?? res?.data?.payslips_released;
+      const overridden = res?.days_overridden ?? res?.data?.days_overridden;
       showToast(
         'success',
-        released ? `Invoice approved — ${released} salary slip${released === 1 ? '' : 's'} released to staff` : 'Invoice approved',
+        (released ? `Invoice approved — ${released} salary slip${released === 1 ? '' : 's'} released to staff` : 'Invoice approved') +
+          (overridden ? ` · ${overridden} unconfirmed day${overridden === 1 ? '' : 's'} approved with your reason` : ''),
       );
+      setOpenDaysFor(null);
+      setOverrideReasons({});
       load();
     } catch (e: any) {
+      const days = e?.details?.open_days;
+      if (e?.status === 409 && Array.isArray(days) && days.length) {
+        setOpenDaysFor({ id, days });
+        return;
+      }
       showToast('error', e.message ?? 'Approval failed');
     } finally {
       setActioning(null);
@@ -1342,6 +1354,47 @@ export default function InvoicesPage() {
           </div>
         )}
       </div>
+      {openDaysFor && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-label="Unconfirmed days">
+          <div className="w-full max-w-lg space-y-3 rounded-2xl border border-white/10 bg-[#0F1624] p-5 text-sm text-slate-200">
+            <p className="text-base font-bold">Days the family has not confirmed</p>
+            <p className="text-xs text-slate-400">
+              This invoice can be approved once the family confirms these days, or if you give a reason for each one.
+              Your reason is kept on the day and on the audit trail.
+            </p>
+            <div className="max-h-[50vh] space-y-2 overflow-y-auto">
+              {openDaysFor.days.map((d: any) => (
+                <div key={d.id} className="space-y-1 rounded-lg border border-white/10 p-2">
+                  <p className="text-xs">
+                    <span className="font-semibold">{d.date}</span> · {d.staff_name} ·{' '}
+                    <span className={d.client_status === 'DISPUTED' ? 'text-rose-300' : 'text-amber-300'}>
+                      {d.client_status === 'DISPUTED' ? 'disputed' : 'waiting for the family'}
+                    </span>
+                    {d.client_note ? <span className="text-slate-400"> — “{d.client_note}”</span> : null}
+                  </p>
+                  <input
+                    aria-label={`Reason for ${d.date}`}
+                    value={overrideReasons[d.id] ?? ''}
+                    onChange={(e) => setOverrideReasons((r) => ({ ...r, [d.id]: e.target.value }))}
+                    placeholder="Override with reason (at least 5 characters)"
+                    className="w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-xs focus:border-blue-500/50 focus:outline-none"
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button className={btnGhost} onClick={() => { setOpenDaysFor(null); setOverrideReasons({}); }}>Wait for the family</button>
+              <button
+                disabled={openDaysFor.days.some((d: any) => (overrideReasons[d.id] ?? '').trim().length < 5) || actioning === openDaysFor.id + '_approve'}
+                onClick={() => handleApprove(openDaysFor.id, openDaysFor.days.map((d: any) => ({ attendance_id: d.id, reason: overrideReasons[d.id].trim() })))}
+                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-50"
+              >
+                Approve with these reasons
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

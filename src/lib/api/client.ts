@@ -176,8 +176,12 @@ apiClient.interceptors.response.use(
       (typeof raw?.error === 'string' ? raw.error : null) ||
       error.message ||
       'Request failed';
-    const apiError = new Error(msg) as Error & { status?: number };
+    const apiError = new Error(msg) as Error & { status?: number; details?: Record<string, unknown> };
     apiError.status = error.response?.status;
+    // Extra fields the server sent with the refusal (e.g. open_days on an invoice approval).
+    apiError.details = nested && typeof raw?.message === 'object' && !Array.isArray(raw?.message)
+      ? (raw?.message as Record<string, unknown>)
+      : raw;
     return Promise.reject(apiError);
   },
 );
@@ -561,7 +565,7 @@ export interface ApiClient {
   getFinanceInvoice(id: string): Promise<any>;
   downloadFinanceInvoice(id: string): Promise<Blob>;
   getFinanceInvoiceSummary(): Promise<any>;
-  approveFinanceInvoice(id: string): Promise<any>;
+  approveFinanceInvoice(id: string, overrides?: { attendance_id: string; reason: string }[]): Promise<any>;
   sendFinanceInvoice(id: string): Promise<any>;
   /** Rebuild a DRAFT/APPROVED invoice with the current Company & GST settings. */
   recalculateFinanceInvoice(id: string): Promise<any>;
@@ -1306,8 +1310,8 @@ export const api: ApiClient = {
   },
   getFinanceInvoiceSummary: () =>
     apiClient.get('/finance/invoices/summary'),
-  approveFinanceInvoice: (id: string) =>
-    apiClient.post(`/finance/invoices/${id}/approve`),
+  approveFinanceInvoice: (id: string, overrides?: { attendance_id: string; reason: string }[]) =>
+    apiClient.post(`/finance/invoices/${id}/approve`, overrides?.length ? { overrides } : {}),
   sendFinanceInvoice: (id: string) =>
     apiClient.post(`/finance/invoices/${id}/send`),
   recalculateFinanceInvoice: (id: string) =>
