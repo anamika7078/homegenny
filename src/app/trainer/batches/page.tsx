@@ -12,7 +12,7 @@ import { api } from '@/lib/api/client';
 import { useAuthStore } from '@/lib/store/auth.store';
 
 // ── Types ──────────────────────────────────────────────────────────────────
-type Series = 'DR' | 'SC' | 'UC' | 'M3X' | 'MAID';
+type Series = 'DR' | 'SC' | 'UC' | 'M3X' | 'MAID' | 'CK';
 type BatchStatus = 'UPCOMING' | 'ACTIVE' | 'COMPLETED';
 
 interface Enrollment {
@@ -61,10 +61,11 @@ const STATUS_CLR: Record<BatchStatus, string> = {
   COMPLETED: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
 };
 const SERIES_OPTIONS: { value: Series; label: string }[] = [
+  { value: 'UC',   label: 'Unskilled Caretaker (UC)' },
+  { value: 'SC',   label: 'Skilled Caretaker (SC)' },
+  { value: 'CK',   label: 'Cook (CK)' },
   { value: 'DR',   label: 'Driver (DR)' },
-  { value: 'SC',   label: 'Skilled Care (SC)' },
-  { value: 'UC',   label: 'Unskilled Care (UC)' },
-  { value: 'M3X',  label: 'Maid M3X (M3X)' },
+  { value: 'M3X',  label: 'Maid (M3X)' },
 ];
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -462,8 +463,9 @@ function AddBatchModal({ onClose, onCreated }: {
   const [step, setStep] = useState<'form' | 'confirm'>('form');
 
   // Batch form fields
-  // Hardcoded series to 'DR' as it is required by backend but hidden from UI
-  const series: Series = 'DR';
+  // WP3.13: the trainer picks the service type; it used to be fixed to 'DR',
+  // which coded every caretaker batch as a drivers' batch.
+  const [series, setSeries] = useState<Series | ''>('');
   const [startDate, setStartDate]   = useState('');
   const [endDate, setEndDate]       = useState('');
   const [quizDate, setQuizDate]     = useState('');
@@ -597,6 +599,19 @@ function AddBatchModal({ onClose, onCreated }: {
                     </div>
                   </div>
 
+                  {/* Service type */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground">Service type *</label>
+                    <select
+                      value={series}
+                      onChange={e => setSeries(e.target.value as Series)}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5A1F]/50 [color-scheme:dark]"
+                    >
+                      <option value="">Choose who this batch trains</option>
+                      {SERIES_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
+
                   {/* Quiz Date */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-muted-foreground">Quiz Date (optional)</label>
@@ -631,6 +646,7 @@ function AddBatchModal({ onClose, onCreated }: {
                 <div className="rounded-xl border border-white/10 bg-white/3 divide-y divide-white/6">
                   {[
                     { label: 'Trainer', value: currentUser?.full_name ?? 'You' },
+                    { label: 'Service type', value: SERIES_OPTIONS.find(o => o.value === series)?.label ?? '—' },
                     { label: 'Start Date', value: startDate ? new Date(startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' },
                     { label: 'End Date', value: endDate ? new Date(endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' },
                     { label: 'Quiz Date', value: quizDate ? new Date(quizDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Not set yet' },

@@ -39,7 +39,8 @@ export default function TrainerDashboardPage() {
           { label: 'Quiz Review Pending', value: metrics?.quizPendingReview ?? '-', tone: 'pending', sub: 'Assessments tab' },
           { label: 'Video Certs Review', value: metrics?.videoCertsPending ?? '-', sub: 'Awaiting approval' },
           { label: 'Avg Quiz Score', value: metrics?.avgScore ? `${metrics.avgScore}%` : '-', sub: 'Graded attempts' },
-          { label: 'Quiz Reschedules', value: metrics?.retries ?? '-', tone: 'escalated', sub: 'This week' },
+          { label: 'Waiting for a new quiz date', value: metrics?.quizAwaitingReschedule ?? '-', tone: 'escalated', sub: 'Failed quizzes to reschedule' },
+          { label: 'Quiz Reschedules', value: metrics?.retries ?? '-', sub: 'This week' },
         ]}
       />
     </div>

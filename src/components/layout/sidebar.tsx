@@ -157,6 +157,7 @@ const TRAINER_NAV: NavSection[] = [
     section: 'Overview',
     items: [
       { href: '/trainer/dashboard', label: 'Trainer Dashboard', icon: LayoutDashboard },
+      { href: '/trainer/notifications', label: 'Notifications', icon: Bell },
     ],
   },
   {

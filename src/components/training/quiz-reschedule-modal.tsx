@@ -29,7 +29,7 @@ export function QuizRescheduleModal({ quizId, staffId, staffName, quizTitle, onC
 
   const submit = async () => {
     const at = new Date(when);
-    if (isNaN(at.getTime())) return setError('Date/time select karein');
+    if (isNaN(at.getTime())) return setError('Pick a date and time');
     setSaving(true); setError('');
     try {
       await api.rescheduleQuiz(quizId, { staff_id: staffId, available_at: at.toISOString(), note: note.trim() || undefined });
@@ -47,14 +47,14 @@ export function QuizRescheduleModal({ quizId, staffId, staffName, quizTitle, onC
       <div className="space-y-3">
         <p className="text-xs text-muted-foreground">{staffName} · {quizTitle}</p>
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-muted-foreground">Quiz kab khulegi</label>
+          <label className="text-xs font-semibold text-muted-foreground">When the quiz opens again</label>
           <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={`${fieldCls} [color-scheme:dark]`} />
         </div>
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-muted-foreground">Staff ke liye note (optional)</label>
-          <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Jaise: Q3 ka topic dobara padh lein" className={fieldCls} />
+          <label className="text-xs font-semibold text-muted-foreground">Note for the staff member (optional)</label>
+          <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Read the Q3 topic again" className={fieldCls} />
         </div>
-        <p className="text-[11px] text-muted-foreground">Staff ko app me notification jaayega.</p>
+        <p className="text-[11px] text-muted-foreground">The staff member gets a notification in the app.</p>
         {error && <p className="text-xs text-red-400">{error}</p>}
         <Button className="w-full" onClick={submit} disabled={saving}>
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Reschedule'}
