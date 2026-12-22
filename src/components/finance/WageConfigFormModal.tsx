@@ -155,7 +155,7 @@ const DEFAULT_FORM_DATA: WageConfigFormData = {
   hra: 0,
   skilled_allowance: 0,
   shift_pattern: '8',
-  employer_pf_pct: 13,
+  employer_pf_pct: 12, // D7: 12% employer PF
   employer_pf_max: 15000,
   employee_pf_pct: 12,
   employer_esic_pct: 3.25,

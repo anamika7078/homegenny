@@ -97,9 +97,10 @@ export default function CommercialDashboardPage() {
   }, []);
 
   const totalRevenue = reports?.revenue ?? reports?.totalRevenue ?? 0;
-  const pendingApprovals = reports?.quotation_history?.length ?? reports?.pendingApprovals ?? 0;
-  const totalCalculations = reports?.resources ?? reports?.totalCalculations ?? 0;
-  const activeRateCards = reports?.upcoming_revisions?.length ?? reports?.activeRateCards ?? 0;
+  // The same counts the pages list (QA WP3.7): rate cards from the rate cards table, not wage configs.
+  const pendingApprovals = reports?.pending_approval_count ?? 0;
+  const totalCalculations = reports?.calculation_count ?? 0;
+  const activeRateCards = reports?.rate_card_count ?? 0;
 
   return (
     <div className="min-h-screen bg-[#0d1117] text-white">

@@ -168,8 +168,9 @@ export default function CommercialCalculatorPage() {
     }
 
     const selectedUnit = allUnits.find((u) => u.unit_code === formData.unit_code);
+    // Only the fields the server's calculation accepts (QA WP3.7): the whole
+    // form used to go, and the server refused every save ("state should not exist").
     const itemPayload = {
-      ...formData,
       basic_wage: Number(formData.basic_wage) || 0,
       basic: Number(formData.basic_wage) || 0,
       da: Number(formData.da) || 0,
@@ -215,15 +216,18 @@ export default function CommercialCalculatorPage() {
       const calcResults = (res as any)?.data ?? res;
 
       // 2. Save calculation to database
+      void calcResults;
+      if (!selectedUnit?.customer_id) {
+        showToast('error', 'This unit code has no customer — pick the unit again.');
+        return;
+      }
       await api.createCalculation({
-        customer_id: selectedUnit?.customer_id || '',
+        customer_id: selectedUnit.customer_id,
         unit_code: formData.unit_code,
         state: formData.state || 'Delhi NCR',
         zone: formData.zone || 'Zone A',
         contract_duration: 12,
-        contract_duration_months: 12,
         items: [itemPayload],
-        results: Array.isArray(calcResults) ? calcResults : [calcResults],
       });
 
       showToast('success', `Staff assignment for ${formData.category} saved & added to list!`);
