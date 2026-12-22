@@ -430,7 +430,7 @@ export interface ApiClient {
   saveClientFoodProfile(clientId: string, body: Record<string, unknown>): Promise<any>;
   /** Proof review queue (C4): flagged, missed and skipped tasks in scope. */
   getCareReview(params?: { status?: string; type?: string; from?: string; to?: string }): Promise<any>;
-  reviewCareTask(taskId: string, body: { action: 'APPROVE' | 'ESCALATE' | 'EXCEPTION'; note?: string }): Promise<any>;
+  reviewCareTask(taskId: string, body: { action: 'APPROVE' | 'REJECT' | 'ESCALATE' | 'EXCEPTION'; note?: string }): Promise<any>;
   getProofOverrides(placementId: string): Promise<any>;
   addProofOverride(placementId: string, body: { task_type: string; extra_photos: number; note: string }): Promise<any>;
   removeProofOverride(placementId: string, id: string): Promise<any>;

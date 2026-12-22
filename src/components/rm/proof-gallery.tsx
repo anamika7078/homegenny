@@ -18,6 +18,8 @@ export interface ProofFile {
   distance_m: number | null;
   gps: boolean;
   gps_mismatch: boolean;
+  /** The camera's own time (EXIF). Absent: the app could not prove when it was taken (WP2.3). */
+  camera_time?: string | null;
 }
 interface ProofGroup {
   task: { id: string; title: string; type?: string; time?: string; status?: string; flags?: string[]; removed?: boolean } | null;
@@ -33,6 +35,7 @@ const tc = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) 
 const FLAG_TEXT: Record<string, string> = {
   GPS_MISMATCH: 'GPS mismatch',
   OUTSIDE_WINDOW: 'Outside time window',
+  NO_CAMERA_TIME: 'No camera time',
   LATE: 'Late',
   PARTIAL_PROOF: 'Partial proof',
   MISSED: 'Missed',
@@ -71,6 +74,9 @@ export function Thumb({ f, onOpen }: { f: ProofFile; onOpen: () => void }) {
         ) : (
           <span className="flex h-full w-full items-center justify-center"><ImageIcon className="h-5 w-5 text-muted-foreground" /></span>
         )}
+        {f.kind === 'PHOTO' && f.camera_time === null && (
+          <span className="absolute bottom-1 left-1 rounded bg-amber-600/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">No camera time</span>
+        )}
         {f.gps_mismatch && (
           <span className="absolute left-1 top-1 inline-flex items-center gap-1 rounded bg-rose-600/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
             <MapPinOff className="h-3 w-3" /> GPS
@@ -99,9 +105,15 @@ export function Viewer({ f, onClose }: { f: ProofFile; onClose: () => void }) {
             <img src={url} alt="" className="max-h-[65vh] object-contain" />
           )}
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
-          <div><dt className="text-xs text-muted-foreground">Taken</dt><dd>{hhmm(f.captured_at)}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Received</dt><dd>{hhmm(f.received_at)}</dd></div>
+        {f.kind === 'PHOTO' && f.camera_time === null && (
+          <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            No camera time: the phone could not prove when this photo was taken. It may be an old picture. Check it before approving.
+          </p>
+        )}
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-5">
+          <div><dt className="text-xs text-muted-foreground">Camera time</dt><dd className={cn(f.camera_time === null && 'text-amber-300')}>{f.camera_time === undefined ? '—' : f.camera_time ? hhmm(f.camera_time) : 'none'}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">Taken (app)</dt><dd>{hhmm(f.captured_at)}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">Uploaded</dt><dd>{hhmm(f.received_at)}</dd></div>
           <div>
             <dt className="text-xs text-muted-foreground">From home</dt>
             <dd className={cn(f.gps_mismatch && 'text-rose-300')}>{f.distance_m !== null ? `${f.distance_m} m` : f.gps ? 'home not set' : 'no GPS'}</dd>

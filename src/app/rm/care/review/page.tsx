@@ -15,21 +15,23 @@ import { cn } from '@/lib/utils/cn';
 
 /**
  * Proof Review (CARE_PROOF_PLAN.md C4): every flagged, missed or skipped care
- * task in the RM's scope. Approve it, Escalate it (an escalation and the BM is
- * told), or mark an Exception (it leaves the completion score). A note is
- * required for the last two.
+ * task in the RM's scope. Approve it (after a confirmation), Reject it with a
+ * reason (counted as missed, hidden from the family, the caretaker is told),
+ * Escalate it (the RM and the BM are told), or mark an Exception (it leaves
+ * the completion score). A note is required for all but Approve.
  */
 
 const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 const daysAgo = (n: number) => new Date(Date.now() + 330 * 60_000 - n * 86_400_000).toISOString().slice(0, 10);
 const tc = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 const TYPES = ['ALL', 'MEDICATION', 'MEAL', 'BATH', 'ACTIVITY', 'VITAL', 'PATIENT_CHECKIN', 'NIGHT_CHECK'];
-const STATUSES = ['PENDING', 'ESCALATED', 'APPROVED', 'EXCEPTION', 'ALL'];
+const STATUSES = ['PENDING', 'ESCALATED', 'APPROVED', 'REJECTED', 'EXCEPTION', 'ALL'];
 const FLAG_TEXT: Record<string, string> = {
   GPS_MISMATCH: 'GPS mismatch', OUTSIDE_WINDOW: 'Photo outside window', LATE: 'Late', PARTIAL_PROOF: 'Proof incomplete', MISSED: 'Missed',
+  NO_CAMERA_TIME: 'No camera time',
 };
 const STATUS_TEXT: Record<string, string> = { DONE: 'text-emerald-300', MISSED: 'text-rose-300', SKIPPED: 'text-amber-300', PENDING: 'text-muted-foreground' };
-const REVIEW_TEXT: Record<string, string> = { PENDING: 'text-amber-300', ESCALATED: 'text-rose-300', APPROVED: 'text-emerald-300', EXCEPTION: 'text-sky-300' };
+const REVIEW_TEXT: Record<string, string> = { PENDING: 'text-amber-300', ESCALATED: 'text-rose-300', APPROVED: 'text-emerald-300', REJECTED: 'text-rose-300', EXCEPTION: 'text-sky-300' };
 
 function Row({ it, onDone }: { it: any; onDone: () => void }) {
   const [note, setNote] = useState('');
@@ -40,15 +42,26 @@ function Row({ it, onDone }: { it: any; onDone: () => void }) {
   const open_ = t.status === 'PENDING';
   const canAct = ['PENDING', 'ESCALATED'].includes(it.review.status) && !open_;
 
-  const act = async (action: 'APPROVE' | 'ESCALATE' | 'EXCEPTION') => {
-    if (action !== 'APPROVE' && !note.trim()) {
-      toast.error(`Write a note to ${action === 'ESCALATE' ? 'escalate' : 'mark an exception'}`);
+  const [confirming, setConfirming] = useState(false);
+  const act = async (action: 'APPROVE' | 'REJECT' | 'ESCALATE' | 'EXCEPTION') => {
+    if (action !== 'APPROVE' && note.trim().length < 3) {
+      toast.error(`Write a note to ${action === 'ESCALATE' ? 'escalate' : action === 'REJECT' ? 'reject (the caretaker sees it)' : 'mark an exception'}`);
       return;
     }
+    // Approving says the proof is genuine: one more click, so it is never by accident.
+    if (action === 'APPROVE' && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
     setBusy(true);
     try {
       await api.reviewCareTask(t.id, { action, note: note.trim() || undefined });
-      toast.success(action === 'APPROVE' ? 'Approved' : action === 'ESCALATE' ? 'Escalated — BM told' : 'Exception: off the score');
+      toast.success(
+        action === 'APPROVE' ? 'Approved: the caretaker is told'
+          : action === 'REJECT' ? 'Rejected: counted as missed, hidden from the family, caretaker told'
+          : action === 'ESCALATE' ? 'Escalated: RM and BM told' : 'Exception: off the score',
+      );
       onDone();
     } catch (e) {
       toast.error((e as Error).message || 'Could not save');
@@ -95,10 +108,18 @@ function Row({ it, onDone }: { it: any; onDone: () => void }) {
       {canAct && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-[220px] flex-1">
-            <Input aria-label={`Review note for ${t.title}`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (required for Escalate / Exception)" />
+            <Input aria-label={`Review note for ${t.title}`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason (required for Reject / Escalate / Exception)" />
           </div>
-          <Button size="sm" variant="success" disabled={busy} onClick={() => act('APPROVE')}>Approve</Button>
-          {it.review.status !== 'ESCALATED' && <Button size="sm" variant="danger" disabled={busy} onClick={() => act('ESCALATE')}>Escalate</Button>}
+          {confirming ? (
+            <>
+              <Button size="sm" variant="success" disabled={busy} onClick={() => act('APPROVE')}>Yes, the proof is genuine</Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirming(false)}>Cancel</Button>
+            </>
+          ) : (
+            <Button size="sm" variant="success" disabled={busy} onClick={() => act('APPROVE')}>Approve</Button>
+          )}
+          <Button size="sm" variant="danger" disabled={busy || note.trim().length < 3} title={note.trim().length < 3 ? 'Write the reason first' : undefined} onClick={() => act('REJECT')}>Reject</Button>
+          {it.review.status !== 'ESCALATED' && <Button size="sm" variant="outline" disabled={busy} onClick={() => act('ESCALATE')}>Escalate</Button>}
           <Button size="sm" variant="outline" disabled={busy} onClick={() => act('EXCEPTION')}>Exception</Button>
         </div>
       )}
