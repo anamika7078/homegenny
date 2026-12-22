@@ -504,7 +504,8 @@ export interface ApiClient {
   getFinancePayroll(params?: { month?: number; year?: number }): Promise<any>;
   lookupFinanceStaffByCode(code: string): Promise<any>;
   previewFinanceAttendancePayroll(code: string, month: number, year: number): Promise<any>;
-  generateFinanceAttendancePayroll(code: string, month: number, year: number): Promise<any>;
+  generateFinanceAttendancePayroll(code: string, month: number, year: number, toDate?: string): Promise<any>;
+  deletePayrollRecord(payrollId: string, reason: string): Promise<any>;
   downloadFinanceAttendancePreview(code: string, month: number, year: number): Promise<Blob>;
   previewFinancePayroll(placementId: string, month: number, year: number): Promise<any>;
   confirmPayrollBatch(month: number, year: number): Promise<any>;
@@ -1166,8 +1167,10 @@ export const api: ApiClient = {
     apiClient.get('/finance/payroll/lookup', { params: { code } }),
   previewFinanceAttendancePayroll: (code: string, month: number, year: number) =>
     apiClient.get('/finance/payroll/attendance-preview', { params: { code, month, year } }),
-  generateFinanceAttendancePayroll: (code: string, month: number, year: number) =>
-    apiClient.post('/finance/payroll/attendance-generate', { code, month, year }),
+  generateFinanceAttendancePayroll: (code: string, month: number, year: number, toDate?: string) =>
+    apiClient.post('/finance/payroll/attendance-generate', { code, month, year, ...(toDate ? { to_date: toDate } : {}) }),
+  deletePayrollRecord: (payrollId: string, reason: string) =>
+    apiClient.post(`/finance/payroll/${payrollId}/delete`, { reason }),
   downloadFinanceAttendancePreview: async (code: string, month: number, year: number): Promise<Blob> => {
     const token = tokenStore.getAccess();
     const res = await axios.get(`${BASE_URL}/finance/payroll/attendance-preview/download`, {

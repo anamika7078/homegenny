@@ -20,13 +20,6 @@ const MONTHS = [
 
 const currentDate = new Date();
 
-/**
- * Payroll is run for a month that has finished — a month still in progress has
- * partial attendance, and paying from it would short every staff member. This
- * screen used to open on the current month, which is always empty, so it looked
- * broken on the one day someone new tried it.
- */
-const lastMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
 
 function Badge({ s }: { s: string }) {
   // Mirrors payroll_records.status / disbursement_status. SIMULATED and
@@ -48,9 +41,11 @@ function Badge({ s }: { s: string }) {
   );
 }
 
-export function LegacyDisbursementTab() {
-  const [month, setMonth]           = useState(lastMonth.getMonth() + 1);
-  const [year, setYear]             = useState(lastMonth.getFullYear());
+export function LegacyDisbursementTab({ initialMonth, initialYear }: { initialMonth?: number; initialYear?: number } = {}) {
+  // Opens on the current month (QA WP3.3): part-month payroll (1–21) is run in
+  // the month itself. After a run, the page passes the month just run.
+  const [month, setMonth]           = useState(initialMonth ?? currentDate.getMonth() + 1);
+  const [year, setYear]             = useState(initialYear ?? currentDate.getFullYear());
   const [records, setRecords]       = useState<any[]>([]);
   const [loading, setLoading]       = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -154,6 +149,29 @@ Reason (kept on record):`,
       load();
     } catch (e: any) {
       showToast('error', e.message ?? 'Re-run failed');
+    } finally {
+      setApproving(null);
+    }
+  };
+
+  // A payroll on no invoice yet can be deleted, with a reason (QA WP3.3): e.g.
+  // the whole month was run but the client is to be invoiced 1–21.
+  const handleDelete = async (r: any) => {
+    const reason = prompt(
+      `Delete ${r.staff_name}'s payroll for this period? It is kept on record, and any advance recovery on it waits for the next payroll.
+
+Reason (at least 5 characters):`,
+      'Run again for part of the month',
+    );
+    if (reason === null) return;
+    if (reason.trim().length < 5) { showToast('error', 'Write the reason (at least 5 characters)'); return; }
+    setApproving(r.id);
+    try {
+      await api.deletePayrollRecord(r.id, reason.trim());
+      showToast('success', `${r.staff_name}'s payroll deleted — run it again for the right days`);
+      load();
+    } catch (e: any) {
+      showToast('error', e.message ?? 'Delete failed');
     } finally {
       setApproving(null);
     }
@@ -344,7 +362,9 @@ Reason (kept on record):`,
                   const held = r.type !== 'EMPLOYEE' && !r.released_at;
                   const canRerun = held && (!r.invoice_status || r.invoice_status === 'DRAFT');
                   const needsApproval = r.type !== 'EMPLOYEE' && (r.status ?? 'PENDING') === 'PENDING';
-                  const payable = r.type === 'EMPLOYEE' || r.status === 'APPROVED';
+                  // Once a payout was simulated or sent, it is not offered again (QA WP3.3).
+                  const payable = (r.type === 'EMPLOYEE' || r.status === 'APPROVED')
+                    && (!r.disbursement_status || ['NOT_STARTED', 'FAILED'].includes(r.disbursement_status));
                   const settled = r.disbursement_status === 'PAID' || (r.type === 'EMPLOYEE' && r.disbursed_at);
                   return (
                     <tr key={r.id} className="border-b border-white/5 hover:bg-white/2 transition">
@@ -371,6 +391,16 @@ Reason (kept on record):`,
                                 ? `Waiting for ${r.invoice_number} to be approved`
                                 : 'Not on an invoice yet'}
                             </span>
+                            {!r.invoice_number && (
+                              <button
+                                onClick={() => handleDelete(r)}
+                                disabled={approving === r.id}
+                                className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 text-[11px] font-semibold border border-red-500/20 transition disabled:opacity-50"
+                                title="Delete this payroll (it is on no invoice yet)"
+                              >
+                                Delete
+                              </button>
+                            )}
                             {canRerun && (
                               <button
                                 onClick={() => handleRerun(r)}

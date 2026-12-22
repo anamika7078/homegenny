@@ -26,6 +26,8 @@ import { RunStaffPayrollModal } from './components/run-staff-payroll-modal';
 export default function FinancePayrollPage() {
   const [showPreview, setShowPreview] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // The month the list shows: the one just run, once something is run (QA WP3.3).
+  const [shown, setShown] = useState<{ month: number; year: number } | null>(null);
 
   return (
     <div className="page-padding space-y-6 min-h-screen bg-[#0b101b] text-white">
@@ -73,13 +75,14 @@ export default function FinancePayrollPage() {
         </div>
       </div>
 
-      <LegacyDisbursementTab key={reloadKey} />
+      <LegacyDisbursementTab key={reloadKey} initialMonth={shown?.month} initialYear={shown?.year} />
 
       {showPreview && (
         <RunStaffPayrollModal
           onClose={() => setShowPreview(false)}
-          onGenerated={() => {
+          onGenerated={(month, year) => {
             setShowPreview(false);
+            setShown({ month, year });
             setReloadKey((k) => k + 1);
           }}
         />

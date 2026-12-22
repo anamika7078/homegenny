@@ -54,13 +54,16 @@ export function RunStaffPayrollModal({
   onGenerated,
 }: {
   onClose: () => void;
-  onGenerated: () => void;
+  /** The month just run, so the list can move to it (QA WP3.3). */
+  onGenerated: (month: number, year: number) => void;
 }) {
   const now = new Date();
   const [step, setStep] = useState<'lookup' | 'preview' | 'done'>('lookup');
   const [empCode, setEmpCode] = useState('');
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
+  // Part month (QA WP3.3): run only up to this day, e.g. the 21st, to invoice 1–21.
+  const [toDate, setToDate] = useState('');
   const [lookup, setLookup] = useState<any>(null);
   const [preview, setPreview] = useState<any>(null);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
@@ -131,19 +134,19 @@ export function RunStaffPayrollModal({
     setError(null);
     setGenerateLoading(true);
     try {
-      const res = await api.generateFinanceAttendancePayroll(code, month, year);
+      const res = await api.generateFinanceAttendancePayroll(code, month, year, toDate || undefined);
       const data = (res as any)?.data ?? res;
       // Payroll returns no invoice — billing is raised separately, from the
       // client's unit code on the Invoices screen.
       setRuns(Array.isArray(data.runs) && data.runs.length > 1 ? data.runs : null);
       setStep('done');
-      onGenerated();
+      onGenerated(month, year);
     } catch (e: any) {
       setError(e.message ?? 'Could not run payroll');
     } finally {
       setGenerateLoading(false);
     }
-  }, [code, month, year]);
+  }, [code, month, year, toDate]);
 
   const calc = preview?.calculation as Calc | undefined;
   const alreadyGenerated = !!preview?.invoice_id || !!preview?.payroll_id || !!invoiceId;
@@ -236,6 +239,21 @@ export function RunStaffPayrollModal({
               </div>
             </div>
           )}
+          {step !== 'done' && (
+            <div>
+              <label htmlFor="payroll-to-date" className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">Up to (optional)</label>
+              <input
+                id="payroll-to-date"
+                type="date"
+                value={toDate}
+                min={`${year}-${String(month).padStart(2, '0')}-01`}
+                max={new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)}
+                onChange={(e) => setToDate(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-[#131c2e] px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500/40"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">Leave empty for the whole month. Pick the last day to invoice part of the month (for example 1–21).</p>
+            </div>
+          )}
 
           {/* Error */}
           {error && (
@@ -311,9 +329,17 @@ export function RunStaffPayrollModal({
                       </div>
                       <span className="text-xs text-white font-semibold tabular-nums shrink-0">
                         {fmtRs(p.preview?.prorated_gross ?? 0)}
+                        {p.slip ? <span className="block text-[10px] text-emerald-400 font-normal">net {fmtRs(p.slip.net_salary)}</span> : null}
                       </span>
                     </div>
                   ))}
+                  {/* All houses together: what the staff member is paid this month (QA WP3.3). */}
+                  {preview.slip_net_total != null && (
+                    <div className="px-4 py-2 flex items-center justify-between border-t border-amber-500/15 bg-amber-500/5">
+                      <span className="text-xs font-semibold text-amber-300">All clients together — net pay</span>
+                      <span className="text-sm font-bold text-emerald-400 tabular-nums">{fmtRs(preview.slip_net_total)}</span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -349,10 +375,42 @@ export function RunStaffPayrollModal({
                       <span className="text-xs text-amber-400">- {fmtRs(calc.pfEmployee)}</span>
                     </div>
 
-                    {/* Net Salary */}
+                    {/* The slip lines the run adds: arrears, incentive, advance recovery (QA WP3.2). */}
+                    {preview.slip && (preview.slip.arrears > 0 || preview.slip.incentive > 0 || preview.slip.advance_recovery > 0) ? (
+                      <>
+                        <div className="px-4 py-2 flex items-center justify-between">
+                          <span className="text-xs text-slate-400">Net from attendance</span>
+                          <span className="text-xs text-slate-300">{fmtRs(calc.netSalary)}</span>
+                        </div>
+                        {preview.slip.arrears > 0 && (
+                          <div className="px-4 py-2 flex items-center justify-between">
+                            <span className="text-xs text-emerald-300/80">Arrears</span>
+                            <span className="text-xs text-emerald-300">+ {fmtRs(preview.slip.arrears)}</span>
+                          </div>
+                        )}
+                        {preview.slip.incentive > 0 && (
+                          <div className="px-4 py-2 flex items-center justify-between">
+                            <span className="text-xs text-emerald-300/80">Incentive{preview.slip.incentive_esic_employee > 0 ? ' (after ESIC)' : ''}</span>
+                            <span className="text-xs text-emerald-300">+ {fmtRs(preview.slip.incentive - preview.slip.incentive_esic_employee)}</span>
+                          </div>
+                        )}
+                        {preview.slip.advance_recovery > 0 && (
+                          <div className="px-4 py-2 flex items-start justify-between gap-3 border-b border-white/5">
+                            <span className="text-xs text-amber-400/80">
+                              Advance recovery (at most {preview.slip.recovery_cap_pct}% of net)
+                              {preview.slip.advance_recovery_note ? <span className="block text-[10px] text-slate-500">{preview.slip.advance_recovery_note}</span> : null}
+                              {preview.slip.advance_left_after > 0 ? <span className="block text-[10px] text-slate-500">Still to recover after this slip: {fmtRs(preview.slip.advance_left_after)}</span> : null}
+                            </span>
+                            <span className="text-xs text-amber-400">- {fmtRs(preview.slip.advance_recovery)}</span>
+                          </div>
+                        )}
+                      </>
+                    ) : null}
+
+                    {/* Net Salary — what the slip will show */}
                     <div className="px-4 py-2.5 flex items-center justify-between bg-emerald-500/5 border-b border-emerald-500/10">
                       <span className="text-xs text-emerald-400 font-semibold">Net Salary (Staff Receives)</span>
-                      <span className="text-sm text-emerald-400 font-bold">{fmtRs(calc.netSalary)}</span>
+                      <span className="text-sm text-emerald-400 font-bold">{fmtRs(preview.slip?.net_salary ?? calc.netSalary)}</span>
                     </div>
 
                     {/* Client charges (EOR only) */}
@@ -507,4 +565,4 @@ export function RunStaffPayrollModal({
       </div>
     </div>
   );
-}
+}
