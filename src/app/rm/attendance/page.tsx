@@ -128,6 +128,15 @@ export default function AttendancePage() {
   };
 
   const handleMark = async (staff: StaffAttendanceSummary, date: string, status: StaffAttendanceStatus | null) => {
+    // Overtime is paid and billed by the hour (D5, QA WP3.5): ask how many.
+    let overtimeHours: number | undefined;
+    if (status === 'OVERTIME') {
+      const answer = prompt(`Overtime hours on ${date} for ${staff.full_name}, beyond the normal shift:`, '2');
+      if (answer === null) return;
+      const n = Number(answer);
+      if (!Number.isFinite(n) || n <= 0 || n > 16) { toast.error('Enter the overtime hours (more than 0, at most 16)'); return; }
+      overtimeHours = Math.round(n * 10) / 10;
+    }
     const key = `${staff.staff_id}-${date}`;
     setCellLoading(key);
     try {
@@ -135,11 +144,12 @@ export default function AttendancePage() {
         staff_id: staff.staff_id,
         date,
         status,
+        ...(overtimeHours ? { overtime_hours: overtimeHours } : {}),
         branch_id: branchIdForApi,
       });
       updateStaffInState(staff.staff_id, (s) => {
         const records = status
-          ? [...s.daily_records.filter((r) => r.date !== date), { date, status }]
+          ? [...s.daily_records.filter((r) => r.date !== date), { date, status, ...(overtimeHours ? { overtime_hours: overtimeHours } : {}) }]
           : s.daily_records.filter((r) => r.date !== date);
         records.sort((a, b) => a.date.localeCompare(b.date));
         const summary = recalcSummary(records, s.monthly_salary, s.days_in_month);
@@ -344,7 +354,7 @@ export default function AttendancePage() {
                   <th className="p-3 text-right">Salary</th>
                   <th className="p-3 text-center">Present</th>
                   <th className="p-3 text-center">Leave</th>
-                  <th className="p-3 text-center">OT</th>
+                  <th className="p-3 text-center">OT (days · hours)</th>
                   <th className="p-3 text-center">Absent</th>
                   <th className="p-3 text-right">Prorated</th>
                   <th className="p-3 text-center">Invoice</th>
@@ -373,7 +383,13 @@ export default function AttendancePage() {
                         <td className="p-3 text-right text-white">{fmtRs(staff.monthly_salary)}</td>
                         <td className="p-3 text-center text-emerald-400">{staff.present_days}</td>
                         <td className="p-3 text-center text-amber-400">{staff.leave_days}</td>
-                        <td className="p-3 text-center text-sky-400">{staff.overtime_days}</td>
+                        <td className="p-3 text-center text-sky-400">
+                          {staff.overtime_days}
+                          {(() => {
+                            const h = staff.daily_records.reduce((t, r) => t + Number(r.overtime_hours ?? 0), 0);
+                            return h > 0 ? <span className="block text-[11px] text-sky-300">{Math.round(h * 10) / 10} h</span> : null;
+                          })()}
+                        </td>
                         <td className="p-3 text-center text-red-400">{staff.absent_days}</td>
                         <td className="p-3 text-right font-semibold text-white">{fmtRs(staff.prorated_gross)}</td>
                         <td className="p-3">
@@ -429,6 +445,25 @@ export default function AttendancePage() {
                   );
                 })}
               </tbody>
+              {/* Month totals, overtime hours included (QA WP3.5). */}
+              <tfoot className="border-t border-white/10 text-xs text-muted-foreground">
+                <tr>
+                  <td className="p-3" />
+                  <td className="p-3 font-semibold text-white">Total</td>
+                  <td className="p-3" />
+                  <td className="p-3 text-center text-emerald-400">{data.staff.reduce((t, s) => t + s.present_days, 0)}</td>
+                  <td className="p-3 text-center text-amber-400">{data.staff.reduce((t, s) => t + s.leave_days, 0)}</td>
+                  <td className="p-3 text-center text-sky-400">
+                    {data.staff.reduce((t, s) => t + s.overtime_days, 0)}
+                    <span className="block text-[11px] text-sky-300">
+                      {Math.round(data.staff.reduce((t, s) => t + s.daily_records.reduce((u, r) => u + Number(r.overtime_hours ?? 0), 0), 0) * 10) / 10} h
+                    </span>
+                  </td>
+                  <td className="p-3 text-center text-red-400">{data.staff.reduce((t, s) => t + s.absent_days, 0)}</td>
+                  <td className="p-3 text-right font-semibold text-white">{fmtRs(data.staff.reduce((t, s) => t + Number(s.prorated_gross ?? 0), 0))}</td>
+                  <td className="p-3" />
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}
