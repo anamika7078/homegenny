@@ -319,6 +319,15 @@ export interface ApiClient {
   resolveAttendanceDispute(id: string, body: { status: string; note: string }): Promise<any>;
   getRmAwaitingClient(clientId?: string): Promise<any>;
   approveAttendanceOnBehalf(body: { ids: string[]; note: string }): Promise<any>;
+  // Week / month approval cards (RM) and Terms & consent (public + Admin)
+  getRmPeriodCards(params: { period: 'week' | 'month'; from?: string; month?: string; client_id?: string }): Promise<any>;
+  approvePeriodOnBehalf(body: { placement_id: string; period: 'week' | 'month'; from?: string; month?: string; note: string }): Promise<any>;
+  getLegalDocument(type: 'terms' | 'privacy'): Promise<any>;
+  getAdminLegalDocuments(): Promise<any>;
+  publishLegalDocument(body: { type: string; title?: string; body_md: string }): Promise<any>;
+  getAdminConsents(params: { type?: string; search?: string; limit?: number }): Promise<any>;
+  getLegalSettings(): Promise<any>;
+  updateLegalSettings(body: { consent_gate_enabled?: boolean; period_approval_required?: boolean }): Promise<any>;
   calculateWage(body: Record<string, unknown>): Promise<any>;
 
   getStaffTimeline(id: string): Promise<any>;
@@ -945,6 +954,14 @@ export const api: ApiClient = {
     apiClient.get('/rm/attendance/awaiting-client', { params: clientId ? { client_id: clientId } : {} }),
   approveAttendanceOnBehalf: (body: { ids: string[]; note: string }) =>
     apiClient.post('/rm/attendance/approve-on-behalf', body),
+  getRmPeriodCards: (params) => apiClient.get('/rm/attendance/periods', { params }),
+  approvePeriodOnBehalf: (body) => apiClient.post('/rm/attendance/periods/approve-on-behalf', body),
+  getLegalDocument: (type) => apiClient.get(`/legal/${type}`),
+  getAdminLegalDocuments: () => apiClient.get('/admin/legal/documents'),
+  publishLegalDocument: (body) => apiClient.post('/admin/legal/documents', body),
+  getAdminConsents: (params) => apiClient.get('/admin/legal/consents', { params }),
+  getLegalSettings: () => apiClient.get('/admin/legal/settings'),
+  updateLegalSettings: (body) => apiClient.put('/admin/legal/settings', body),
   getPlacementRateHistory: (id: string) =>
     apiClient.get(`/placements/${id}/rate-history`),
   calculateWage: (body: Record<string, unknown>) =>

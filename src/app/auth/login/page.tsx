@@ -174,6 +174,11 @@ export default function LoginPage() {
             <p>9800000007 Support · 9800000008 HR</p>
           </div>
         )}
+        <p className="mt-6 text-center text-xs text-slate-500">
+          <a href="/terms" className="hover:text-[#FF5A1F]">Terms &amp; Conditions</a>
+          <span className="mx-2">·</span>
+          <a href="/privacy" className="hover:text-[#FF5A1F]">Privacy Policy</a>
+        </p>
       </div>
 
       <Modal

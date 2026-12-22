@@ -7,6 +7,7 @@ import { api } from '@/lib/api/client';
 import { RmPageHeader } from '@/components/rm/rm-page-header';
 import { Button } from '@/components/ui/button';
 import { TableSkeleton } from '@/components/ui/loading';
+import { PeriodApprovalCards } from '@/components/rm/period-approval-cards';
 
 interface Day {
   id: string;
@@ -78,7 +79,7 @@ function DisputeRow({ d }: { d: Day }) {
  */
 export default function AttendanceApprovalsPage() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<'disputes' | 'waiting'>('disputes');
+  const [tab, setTab] = useState<'cards' | 'disputes' | 'waiting'>('cards');
   const disputes = useQuery({ queryKey: ['rm-attendance-disputes'], queryFn: () => api.getRmAttendanceDisputes() });
   const waiting = useQuery({ queryKey: ['rm-attendance-waiting'], queryFn: () => api.getRmAwaitingClient() });
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -110,13 +111,14 @@ export default function AttendanceApprovalsPage() {
   const disputeDays = items(disputes.data);
 
   return (
-    <div className="page-padding max-w-4xl mx-auto space-y-6">
+    <div className="page-padding max-w-5xl mx-auto space-y-6">
       <RmPageHeader
         title="Attendance approvals"
-        description="Staff-app days the client confirms. A disputed day is not paid or billed until you resolve it."
+        description="The client approves each week and month of attendance; the month's invoice waits for it. A disputed day is not paid or billed until you resolve it."
       />
       <div className="flex gap-2">
         {([
+          ['cards', 'Week / month approval'],
           ['disputes', `Disputes (${disputeDays.length})`],
           ['waiting', `Waiting on client (${waitingDays.length})`],
         ] as const).map(([k, label]) => (
@@ -129,6 +131,8 @@ export default function AttendanceApprovalsPage() {
           </button>
         ))}
       </div>
+
+      {tab === 'cards' && <PeriodApprovalCards />}
 
       {tab === 'disputes' && (
         disputes.isLoading ? <TableSkeleton rows={3} /> : disputeDays.length === 0 ? (
@@ -144,8 +148,8 @@ export default function AttendanceApprovalsPage() {
         ) : (
           <div className="space-y-4">
             <p className="text-xs text-muted-foreground">
-              For clients who do not use the app. Unanswered days count as confirmed after 48 hours anyway; use this when
-              the client has confirmed by phone or in person.
+              Single days, for clients who do not use the app. The invoice still waits for the week / month approval
+              (first tab).
             </p>
             {byClient.map(([client, days]) => (
               <div key={client} className="rounded-xl border border-white/10 p-4 space-y-2">

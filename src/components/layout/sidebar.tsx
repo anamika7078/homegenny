@@ -287,6 +287,7 @@ const ADMIN_NAV: NavSection[] = [
       { href: '/admin/staff-pay', label: 'Staff Pay', icon: Wallet },
       { href: '/admin/pnl', label: 'Daily P&L', icon: BarChart2 },
       { href: '/admin/care-settings', label: 'Care Settings', icon: HeartPulse },
+      { href: '/admin/legal', label: 'Terms & Consent', icon: FileText },
     ],
   },
   {
