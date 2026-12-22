@@ -197,6 +197,7 @@ function OverviewTab({ employee, pipeline }: { employee: any; pipeline: any }) {
           <Field label="Joining date" value={fmtDate(employee.joiningDate)} />
           <Field label="Department" value={employee.department} />
           <Field label="Designation" value={employee.designation} />
+          {employee.designationNote && <Field label="HR note on title" value={employee.designationNote} />}
           <Field label="Category" value={employee.category?.name} />
           <Field label="Employment type" value={employee.employmentType} />
           <Field label="Branch" value={employee.branch?.name} />

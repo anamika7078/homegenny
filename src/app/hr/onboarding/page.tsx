@@ -29,8 +29,8 @@ function todayIso() {
  */
 const DERIVED_BY_SERIES: Record<string, { category: string; designation: string; department: string }> = {
   MAID:           { category: 'Maid',      designation: 'Maid',           department: 'Domestic Services' },
-  UNSKILLED_CARE: { category: 'Helper',    designation: 'Care Helper',    department: 'Care Services' },
-  SKILLED_CARE:   { category: 'Caretaker', designation: 'Caretaker',      department: 'Care Services' },
+  UNSKILLED_CARE: { category: 'Helper',    designation: 'Unskilled Caretaker', department: 'Care Services' },
+  SKILLED_CARE:   { category: 'Caretaker', designation: 'Skilled Caretaker',   department: 'Care Services' },
   DRIVER:         { category: 'Driver',    designation: 'Driver',         department: 'Driving' },
   COOK:           { category: 'Cook',      designation: 'Cook',           department: 'Kitchen Services' },
 };
