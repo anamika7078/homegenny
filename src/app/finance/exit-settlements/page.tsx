@@ -12,9 +12,9 @@ function fmtRs(n: number | string) {
 }
 
 const REASONS = [
-  { value: 'CLIENT_REQUESTED', label: 'Client requested the exit' },
-  { value: 'STAFF_RESIGNED', label: 'Staff resigned' },
-  { value: 'MUTUAL', label: 'Mutual agreement' },
+  { value: 'CLIENT_REQUESTED', label: 'Client requested the exit (fee applies, D4)' },
+  { value: 'STAFF_RESIGNED', label: 'Staff resigned (no fee to the family)' },
+  { value: 'MUTUAL', label: 'Mutual agreement (no fee to the family)' },
   { value: 'TRIAL_NOT_CONFIRMED', label: 'Trial not confirmed' },
   { value: 'TERMINATED_FOR_CAUSE', label: 'Terminated for cause' },
 ];
@@ -27,6 +27,8 @@ const BAND_LABELS: Record<string, string> = {
   POST_CONFIRM_30_TO_90D: '30–90 days after confirmation',
   POST_CONFIRM_OVER_90D: 'Over 90 days after confirmation',
   TERMINATED_FOR_CAUSE: 'Terminated for cause',
+  STAFF_RESIGNED: 'Staff resigned — no fee (D4)',
+  MUTUAL_EXIT: 'Mutual exit — no fee (D4)',
 };
 
 const STATUS_COLORS: Record<string, string> = {
@@ -53,7 +55,7 @@ export default function ExitSettlementsPage() {
 
   const [modal, setModal] = useState<any | null>(null);
   const [reason, setReason] = useState('CLIENT_REQUESTED');
-  const [exitDate, setExitDate] = useState(new Date().toISOString().slice(0, 10));
+  const [exitDate, setExitDate] = useState(new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10));
   const [trialExtended, setTrialExtended] = useState(false);
   const [preview, setPreview] = useState<any | null>(null);
   const [previewing, setPreviewing] = useState(false);
@@ -82,7 +84,8 @@ export default function ExitSettlementsPage() {
   const openModal = (row: any) => {
     setModal(row);
     setPreview(null);
-    setReason('CLIENT_REQUESTED');
+    // Opens on what the RM chose when ending the placement (QA WP3.6).
+    setReason(REASONS.some((r) => r.value === row.exit_reason) ? row.exit_reason : 'CLIENT_REQUESTED');
     setTrialExtended(false);
     setExitDate(row.exit_date ? String(row.exit_date).slice(0, 10) : new Date().toISOString().slice(0, 10));
   };
@@ -121,13 +124,18 @@ export default function ExitSettlementsPage() {
 
   const act = async (id: string, action: 'approve' | 'settle') => {
     if (action === 'settle' && !window.confirm(
-      'Settling records the deposit as refunded or forfeited and closes the settlement. Continue?',
+      'Settling records the deposit as refunded or forfeited, raises the family\'s fee as an invoice they see in Pay, records the staff payout, and tells both. Continue?',
     )) return;
     setActing(id + action);
     try {
-      if (action === 'approve') await api.approveExitSettlement(id);
-      else await api.settleExitSettlement(id);
-      showToast('success', action === 'approve' ? 'Settlement approved' : 'Settlement settled');
+      if (action === 'approve') {
+        await api.approveExitSettlement(id);
+        showToast('success', 'Settlement approved');
+      } else {
+        const res: any = await api.settleExitSettlement(id);
+        const inv = (res?.data ?? res)?.client_invoice;
+        showToast('success', inv ? `Settled — invoice ${inv.invoice_number} sent to the family` : 'Settled — nothing due from the family');
+      }
       load();
     } catch (e: any) {
       showToast('error', e.message ?? `Could not ${action}`);
@@ -158,6 +166,12 @@ export default function ExitSettlementsPage() {
               </p>
             </div>
 
+            {modal.exit_notes && (
+              <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs">
+                <p className="font-semibold text-slate-300">The RM&apos;s reason</p>
+                <p className="text-slate-400">{REASONS.find((r) => r.value === modal.exit_reason)?.label ?? modal.exit_reason ?? '—'}: “{modal.exit_notes}”</p>
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="text-xs text-slate-400 mb-1 block">Exit date</label>
@@ -412,8 +426,13 @@ export default function ExitSettlementsPage() {
                         </button>
                       )}
                       {(s.status === 'SETTLED' || s.status === 'CANCELLED') && (
-                        <span className="text-xs text-slate-500">—</span>
+                        // What settling created (QA WP3.6): the family's invoice and the staff payout.
+                        <span className="text-[11px] text-slate-400">
+                          {s.breakdown?.client_invoice?.invoice_number ? `Invoice ${s.breakdown.client_invoice.invoice_number}` : 'No family invoice'}
+                          {s.breakdown?.staff_payout ? ` · staff ${fmtRs(s.breakdown.staff_payout.amount)}` : ''}
+                        </span>
                       )}
+                      {s.breakdown?.rm_notes && <p className="mt-1 text-[10px] text-slate-500 max-w-[220px] mx-auto">RM: “{s.breakdown.rm_notes}”</p>}
                     </td>
                   </tr>
                 ))}

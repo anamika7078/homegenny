@@ -76,12 +76,19 @@ const SERIES_CLR: Record<string, string> = {
 
 // These codes feed the exit settlement (finance/settlement/exit-settlement.service.ts
 // prices MUTUAL differently) — keep them in step with it, not with any UI's labels.
+// The settlement's own reasons (QA WP3.6), so Finance's settlement opens on
+// what the RM chose. D4: only a family ending it without cause pays a fee.
 const EXIT_REASONS = [
-  { value: 'CLIENT_INITIATED', label: 'Client rejected' },
-  { value: 'STAFF_INITIATED', label: 'Staff declined' },
-  { value: 'MUTUAL', label: 'Mutual exit' },
-  { value: 'PERFORMANCE_ISSUE', label: 'Performance issue' },
+  { value: 'CLIENT_REQUESTED', label: 'The family asked to end it (fee may apply)' },
+  { value: 'STAFF_RESIGNED', label: 'The staff member resigned (no fee to the family)' },
+  { value: 'MUTUAL', label: 'Both sides agreed (no fee to the family)' },
+  { value: 'TRIAL_NOT_CONFIRMED', label: 'The trial was not confirmed' },
+  { value: 'TERMINATED_FOR_CAUSE', label: 'Ended for cause (staff at fault)' },
 ];
+const SERVICE_WORDS: Record<string, string> = {
+  UC: 'Unskilled Caretaker', SC: 'Skilled Caretaker', CK: 'Cook', DR: 'Driver', MD: 'Maid',
+  UNSKILLED_CARE: 'Unskilled Caretaker', SKILLED_CARE: 'Skilled Caretaker', COOK: 'Cook', DRIVER: 'Driver', MAID: 'Maid',
+};
 
 export function daysLeft(trialEndDate: string | null): number | null {
   if (!trialEndDate) return null;
@@ -805,8 +812,10 @@ export function ExitPlacementModal({
   onExit: (id: string, body: Record<string, unknown>) => Promise<void>;
   exiting: boolean;
 }) {
-  const [exitDate, setExitDate] = useState(new Date().toISOString().slice(0, 10));
+  // Today in India, not in UTC: after 00:00 IST the browser's UTC date is yesterday (QA WP3.6).
+  const [exitDate, setExitDate] = useState(new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10));
   const [reason, setReason] = useState(EXIT_REASONS[0].value);
+  const [notes, setNotes] = useState('');
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/80 backdrop-blur-sm p-4 py-8 overflow-y-auto">
@@ -818,6 +827,7 @@ export function ExitPlacementModal({
             </h2>
             <p className="text-xs text-[#8D9AB5] mt-0.5">
               {placement.staff_name} · {placement.client_name}
+              {placement.series ? ` · ${SERVICE_WORDS[placement.series] ?? placement.series}` : ''}
             </p>
           </div>
           <button onClick={onClose} className="text-[#8D9AB5] hover:text-white text-xl w-8 h-8 flex items-center justify-center">×</button>
@@ -848,13 +858,27 @@ export function ExitPlacementModal({
           </select>
         </div>
 
+        <div className="space-y-1.5">
+          <label htmlFor="exit-notes" className="text-xs font-semibold text-[#8D9AB5]">What happened (Finance sees this)</label>
+          <textarea
+            id="exit-notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={3}
+            placeholder="e.g. Family moving to Pune next week"
+            className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-[#E8EDF8] focus:outline-none focus:border-red-500/50"
+          />
+          {notes.trim().length < 5 && <p className="text-[10px] text-[#8D9AB5]">Write a few words (at least 5 characters).</p>}
+          <p className="text-[10px] text-[#8D9AB5]">The staff member and the family are told when you confirm.</p>
+        </div>
+
         <div className="flex gap-2 pt-2">
           <button onClick={onClose} className="px-4 py-2.5 rounded-xl text-sm font-bold border border-white/15 text-[#8D9AB5] hover:text-white transition-colors">
             Cancel
           </button>
           <button
-            onClick={() => onExit(placement.id, { exit_date: exitDate, exit_scenario_code: reason })}
-            disabled={exiting}
+            onClick={() => onExit(placement.id, { exit_date: exitDate, exit_scenario_code: reason, notes: notes.trim() })}
+            disabled={exiting || notes.trim().length < 5}
             className="flex-1 px-4 py-2.5 rounded-xl bg-red-500/90 text-white text-sm font-bold hover:bg-red-600 transition-colors disabled:opacity-50"
           >
             {exiting ? 'Ending…' : 'Confirm Exit'}
