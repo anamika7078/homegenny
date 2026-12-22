@@ -137,7 +137,16 @@ function AdvancesTab({ canManage, canWriteOff }: { canManage: boolean; canWriteO
                   <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">{a.paid_at ? `${new Date(a.paid_at).toLocaleDateString('en-IN')} · ${a.payout_mode}${a.payout_ref ? ` ${a.payout_ref}` : ''}` : '—'}</td>
                   <td className="whitespace-nowrap px-3 py-2">
                     <div className="flex flex-wrap justify-end gap-1">
-                      {canManage && a.status === 'PENDING' && <button className={btn} onClick={() => approve.mutate(a.id)}>Approve</button>}
+                      {canManage && a.status === 'PENDING' && (
+                        <button
+                          className={btn}
+                          disabled={approve.isPending}
+                          // Asked once more, and disabled while sending, so it cannot be approved twice (QA WP3.9).
+                          onClick={() => { if (window.confirm(`Approve this advance of ₹${Number(a.amount).toLocaleString('en-IN')}? It is then paid out and recovered from salary.`)) approve.mutate(a.id); }}
+                        >
+                          {approve.isPending ? 'Approving…' : 'Approve'}
+                        </button>
+                      )}
                       {canManage && a.status === 'APPROVED' && <button className={btn} onClick={() => { setPaying(a.id); setMode('BANK'); setReference(''); }}>Record payment</button>}
                       {canManage && ['PENDING', 'APPROVED'].includes(a.status) && <button className={btn} onClick={() => ask(a.id, 'reject', 'Why is this being refused?')}>Reject</button>}
                       {!canManage && a.status === 'PENDING' && <button className={btn} onClick={() => ask(a.id, 'cancel', 'Why is this being withdrawn?')}>Withdraw</button>}
