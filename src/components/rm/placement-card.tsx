@@ -702,7 +702,7 @@ export function PlacementCard({
             <span className="text-[10px] font-mono text-muted-foreground">{p.staff_code}</span>
             {p.series && (
               <span className={`text-[9px] font-bold uppercase border rounded-full px-2 py-0.5 ${SERIES_CLR[p.series] ?? 'bg-white/5 border-white/10 text-muted-foreground'}`}>
-                {p.series}
+                {SERVICE_WORDS[p.series] ?? p.series}
               </span>
             )}
             {p.hr_onboarded === false && ['TRIAL', 'CONFIRMED'].includes(String(p.status)) && (
