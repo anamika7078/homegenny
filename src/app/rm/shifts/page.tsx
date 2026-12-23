@@ -55,6 +55,8 @@ const hm = (min: number | null) => (min === null ? 'on duty' : `${Math.floor(min
 
 function where(distance: number | null, hold: string | null): { text: string; bad: boolean } {
   if (hold === 'NO_LOCATION') return { text: 'No location', bad: true };
+  // WP4.6: made with no signal on the phone and sent later.
+  if (hold === 'LATE_SYNC') return { text: 'Offline check-in, sent late', bad: true };
   if (distance === null) return { text: 'House pin not saved', bad: false };
   const far = hold === 'FAR' || distance > 300;
   const text = distance >= 1000 ? `${(distance / 1000).toFixed(1)} km from the house` : `${distance} m from the house`;
