@@ -274,6 +274,8 @@ export default function InvoicesPage() {
   const btnGhost = 'px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-sm font-semibold transition disabled:opacity-50';
 
   const handleApprove = async (id: string, overrides?: { attendance_id: string; reason: string }[]) => {
+    // WP4.7: a money action asks first (the unconfirmed-days dialog is its own confirmation).
+    if (!overrides && !window.confirm('Approve this invoice? Salary slips on it are released to staff.')) return;
     setActioning(id + '_approve');
     try {
       const res: any = await api.approveFinanceInvoice(id, overrides);
@@ -300,6 +302,7 @@ export default function InvoicesPage() {
   };
 
   const handleSend = async (id: string) => {
+    if (!window.confirm('Send this invoice to the client now? They get an email and an app alert.')) return;
     setActioning(id + '_send');
     try {
       await api.sendFinanceInvoice(id);

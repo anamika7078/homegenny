@@ -104,14 +104,14 @@ export function QuizReviewModal({ attemptId, onClose, onDone }: { attemptId: str
                         >
                           {opt}
                           {oi === a.selectedOption && <span className="ml-2 font-bold">← staff</span>}
-                          {oi === a.correctOption && <span className="ml-2">(sahi jawab)</span>}
+                          {oi === a.correctOption && <span className="ml-2">(correct answer)</span>}
                         </li>
                       ))}
-                      {a.selectedOption == null && <li className="text-xs italic text-muted-foreground">Staff ne jawab nahi diya</li>}
+                      {a.selectedOption == null && <li className="text-xs italic text-muted-foreground">Not answered</li>}
                     </ul>
                   ) : (
                     <p className={`text-sm rounded-md px-3 py-2 bg-white/5 ${a.answered ? 'text-foreground' : 'italic text-muted-foreground'}`}>
-                      {a.answered ? a.answerText : 'Staff ne jawab nahi diya'}
+                      {a.answered ? a.answerText : 'Not answered'}
                     </p>
                   )}
 
@@ -169,7 +169,7 @@ export function QuizReviewModal({ attemptId, onClose, onDone }: { attemptId: str
             </div>
           )}
 
-          {!reviewable && <p className="text-xs text-muted-foreground">Is staff ka naya attempt aa chuka hai — ye purana attempt sirf dekhne ke liye hai.</p>}
+          {!reviewable && <p className="text-xs text-muted-foreground">This staff member has a newer attempt; this older one is for viewing only.</p>}
           {error && <p className="text-xs text-red-400">{error}</p>}
           {reviewable && (
             <Button className="w-full" onClick={finalize} disabled={saving || unmarked > 0}>

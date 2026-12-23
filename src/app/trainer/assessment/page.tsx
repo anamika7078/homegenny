@@ -87,7 +87,7 @@ function AssessmentInner() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Assessments</h1>
-          <p className="text-sm text-muted-foreground mt-1">Staff ke quiz answers check karein, marks dekhein, aur fail hone par quiz reschedule karein</p>
+          <p className="text-sm text-muted-foreground mt-1">Check staff quiz answers, see the marks, and set a new date when someone fails</p>
         </div>
         <button onClick={load} disabled={loading} aria-label="Refresh" className="p-2.5 rounded-xl border border-white/15 bg-white/5 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50">
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -163,7 +163,7 @@ function AssessmentInner() {
         <div className="text-center py-16">
           <ClipboardCheck className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
           <p className="text-muted-foreground">
-            {rows.length === 0 ? 'Abhi tak kisi batch me quiz nahi bani' : 'Is filter me koi staff nahi'}
+            {rows.length === 0 ? 'No quiz has been made in any batch yet' : 'No staff match this filter'}
           </p>
         </div>
       ) : (

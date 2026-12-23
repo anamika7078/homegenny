@@ -10,6 +10,13 @@ import { useRmKanban } from '@/lib/rm/hooks';
 import { WageConfigForm, type WageConfigPayload } from '@/components/rm/wage-config-form';
 import { PlacementCard, ExitPlacementModal, daysLeft, type Placement } from '@/components/rm/placement-card';
 
+/** WP4.7: the service type in words on the staff picker, not "UNSKILLED_CARE". */
+const SERIES_WORDS: Record<string, string> = {
+  UNSKILLED_CARE: 'Unskilled Caretaker', UC: 'Unskilled Caretaker',
+  SKILLED_CARE: 'Skilled Caretaker', SC: 'Skilled Caretaker',
+  COOK: 'Cook', CK: 'Cook', DRIVER: 'Driver', DR: 'Driver', MAID: 'Maid', M3X: 'Maid',
+};
+
 interface ActivePlacement {
   client: string;
   type: 'PERMANENT' | 'TEMPORARY';
@@ -248,7 +255,7 @@ function NewPlacementModal({
                         {s.full_name} <span className="text-[#8D9AB5] font-mono">· {s.staff_code}</span>
                         {placedAt && <span className="block text-[10px] text-amber-400">{placedAt}</span>}
                       </span>
-                      <span className="text-[9px] font-bold uppercase text-[#8D9AB5]">{s.series}</span>
+                      <span className="text-[9px] font-bold uppercase text-[#8D9AB5]">{SERIES_WORDS[s.series] ?? s.series}</span>
                     </button>
                   );
                 })}

@@ -95,7 +95,7 @@ export function QuizEditorModal({ batchId, quizId, onClose, onSaved }: {
         <p className="text-sm text-muted-foreground text-center py-6">Loading…</p>
       ) : locked ? (
         <p className="text-sm text-amber-400">
-          Is quiz ke attempts ho chuke hain, isliye ab edit nahi ho sakti. Galat answer key ko Assessment tab me review karte waqt ✔/✘ override se theek karein.
+          Staff have already attempted this quiz, so it can no longer be edited. To correct a wrong answer key, use the ✔/✘ override while reviewing in the Assessment tab.
         </p>
       ) : (
         <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
@@ -130,7 +130,7 @@ export function QuizEditorModal({ batchId, quizId, onClose, onSaved }: {
               <input className={fieldCls} placeholder="Question text" value={q.question_text} onChange={(e) => update(i, { question_text: e.target.value })} />
               {q.type === 'MCQ' ? (
                 <div className="space-y-1.5">
-                  <p className="text-[11px] text-muted-foreground">Sahi option ka circle select karein</p>
+                  <p className="text-[11px] text-muted-foreground">Select the circle of the correct option</p>
                   {q.options.map((opt, oi) => (
                     <div key={oi} className="flex items-center gap-2">
                       <input type="radio" checked={q.correct_option === oi} onChange={() => update(i, { correct_option: oi })} aria-label="Correct answer" />
@@ -156,7 +156,7 @@ export function QuizEditorModal({ batchId, quizId, onClose, onSaved }: {
                   </button>
                 </div>
               ) : (
-                <p className="text-[11px] text-muted-foreground">Staff likh ke jawab dega — aap Assessment tab me ✔/✘ karenge.</p>
+                <p className="text-[11px] text-muted-foreground">The staff member writes the answer; you mark it ✔/✘ in the Assessment tab.</p>
               )}
             </div>
           ))}

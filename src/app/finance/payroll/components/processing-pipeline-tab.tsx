@@ -104,6 +104,7 @@ export function ProcessingPipelineTab() {
 
   const handleApproveTier = async (tier: string) => {
     if (!activeBatch?.id) return;
+    if (!window.confirm(`Approve the ${tier} step for this payroll batch?`)) return;
     setActionLoading(tier);
     try {
       await api.approveEnterpriseBatchTier(activeBatch.id, { tier, comments: 'Approved via Enterprise UI' });

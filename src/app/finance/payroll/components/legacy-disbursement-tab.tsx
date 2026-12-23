@@ -115,6 +115,7 @@ export function LegacyDisbursementTab({ initialMonth, initialYear }: { initialMo
   };
 
   const handleApprove = async (id: string) => {
+    if (!window.confirm('Approve this payroll? After this it can be paid out.')) return;
     setApproving(id);
     try {
       await api.approvePayrollRecord(id);
