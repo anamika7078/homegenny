@@ -29,6 +29,12 @@ const FLAGS: { key: string; title: string; on: string; warn: string }[] = [
     on: 'Clients must declare allergies (or "no known allergies"), and staff must read the allergy warning each day before marking a meal done.',
     warn: 'The client and staff apps in use today do not have these screens yet. Switch this on only after the new apps are live.',
   },
+  {
+    key: 'route_by_duty',
+    title: 'Give each task to the caregiver on duty',
+    on: 'In a home with a day and a night caregiver, each task goes to whoever is on duty at its time. Off: every caregiver gets every task (as before), so the same dose shows on two phones.',
+    warn: 'Switching this on splits tasks by each placement\'s shift start and hours. Make sure the shift start time is set on every caretaker placement, or those caregivers get everything.',
+  },
 ];
 
 const NUMBERS: { key: string; unit: string; type?: 'time' }[] = [
@@ -40,6 +46,9 @@ const NUMBERS: { key: string; unit: string; type?: 'time' }[] = [
   { key: 'score_escalate_days', unit: 'days' },
   { key: 'client_gallery_days', unit: 'days' },
   { key: 'client_summary_time', unit: 'IST', type: 'time' },
+  // The task list's Day and Night sections (CARE_ROUTINES_PLAN D1).
+  { key: 'day_starts', unit: 'IST', type: 'time' },
+  { key: 'night_starts', unit: 'IST', type: 'time' },
 ];
 
 const TYPE_LABEL: Record<string, string> = {

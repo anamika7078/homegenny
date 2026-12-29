@@ -437,6 +437,25 @@ export interface ApiClient {
   getCareGallery(placementId: string, params?: { from?: string; to?: string }): Promise<any>;
   /** RM/BM/Admin may write the care plan too (D1). Every save is a new version. */
   saveCarePlan(placementId: string, body: Record<string, unknown>): Promise<any>;
+  // Care task list: one plan per home, Day/Night, remarks, routines, handovers (CARE_ROUTINES_PLAN.md)
+  /** The whole home's day: every caregiver's tasks with staff_name, Day/Night counts, uncovered tasks, handovers. */
+  getCareHomeDay(placementId: string, date?: string): Promise<any>;
+  getCareRemarks(placementId: string): Promise<any>;
+  addCareRemark(placementId: string, itemType: 'MEDICATION' | 'VITAL' | 'ACTIVITY', itemId: string, text: string): Promise<any>;
+  editCareRemark(id: string, text: string): Promise<any>;
+  deleteCareRemark(id: string): Promise<any>;
+  /** Active routines, for "Add from a routine". */
+  getCareRoutines(): Promise<any>;
+  /** The plan with these routines merged — not saved. */
+  getRoutineDraft(placementId: string, routineIds: string[], base?: Record<string, unknown>): Promise<any>;
+  getCareHandovers(placementId: string, params?: { from?: string; to?: string }): Promise<any>;
+  /** Homes with no saved pin, or whose check-ins are far from it (before the "tasks only at the house" switch). */
+  getSiteReadiness(): Promise<any>;
+  adminListCareRoutines(): Promise<any>;
+  adminGetCareRoutine(id: string): Promise<any>;
+  adminCreateCareRoutine(body: Record<string, unknown>): Promise<any>;
+  adminUpdateCareRoutine(id: string, body: Record<string, unknown>): Promise<any>;
+  adminSetCareRoutineActive(id: string, active: boolean): Promise<any>;
   uploadCareFile(placementId: string, kind: 'PRESCRIPTION' | 'PHOTO', file: File): Promise<any>;
   /** Missed medicine doses (today + yesterday) waiting for review, in the caller's scope. */
   getCareAlerts(): Promise<any>;
@@ -1091,6 +1110,20 @@ export const api: ApiClient = {
   getCareFile: (id) => apiClient.get(`/care-files/${id}`, { responseType: 'blob' }) as unknown as Promise<Blob>,
   getCareGallery: (pid, params) => apiClient.get(`/care/placements/${pid}/gallery`, { params }),
   saveCarePlan: (pid, body) => apiClient.put(`/care/placements/${pid}/plan`, body),
+  getCareHomeDay: (pid, date) => apiClient.get(`/care/placements/${pid}/home-day`, { params: date ? { date } : {} }),
+  getCareRemarks: (pid) => apiClient.get(`/care/placements/${pid}/remarks`),
+  addCareRemark: (pid, itemType, itemId, text) => apiClient.post(`/care/placements/${pid}/plan/items/${itemType}/${itemId}/remarks`, { text }),
+  editCareRemark: (id, text) => apiClient.patch(`/care/remarks/${id}`, { text }),
+  deleteCareRemark: (id) => apiClient.delete(`/care/remarks/${id}`),
+  getCareRoutines: () => apiClient.get('/care/routines'),
+  getRoutineDraft: (pid, routineIds, base) => apiClient.post(`/care/placements/${pid}/plan/routine-draft`, { routine_ids: routineIds, ...(base ? { base } : {}) }),
+  getCareHandovers: (pid, params) => apiClient.get(`/care/placements/${pid}/handovers`, { params }),
+  getSiteReadiness: () => apiClient.get('/rm/care/site-readiness'),
+  adminListCareRoutines: () => apiClient.get('/admin/care-routines'),
+  adminGetCareRoutine: (id) => apiClient.get(`/admin/care-routines/${id}`),
+  adminCreateCareRoutine: (body) => apiClient.post('/admin/care-routines', body),
+  adminUpdateCareRoutine: (id, body) => apiClient.put(`/admin/care-routines/${id}`, body),
+  adminSetCareRoutineActive: (id, active) => apiClient.post(`/admin/care-routines/${id}/active`, { active }),
   uploadCareFile: (pid, kind, file) => {
     const form = new FormData();
     form.append('placement_id', pid);

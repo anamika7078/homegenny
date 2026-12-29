@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
 import { CareAlertsBanner } from '@/components/rm/care-alerts-banner';
 import { ScoreBadge } from '@/components/rm/care-score';
+import { SiteReadinessCard } from '@/components/rm/site-readiness-card';
 
 interface Row {
   placement_id: string;
@@ -63,6 +64,7 @@ export default function CareCompliancePage() {
       />
 
       <CareAlertsBanner />
+      <SiteReadinessCard />
 
       <div className="grid grid-cols-3 gap-3">
         {(['RED', 'AMBER', 'GREEN'] as const).map((h) => (

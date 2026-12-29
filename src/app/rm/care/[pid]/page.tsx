@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Download, ImageIcon, Mic, Pencil } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Download, ImageIcon, Mic, Moon, NotebookPen, Pencil, Sun } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,6 +15,7 @@ import { CarePlanEditor } from '@/components/rm/care-plan-editor';
 import { FoodProfileEditor } from '@/components/rm/food-profile-editor';
 import { ProofOverrides } from '@/components/rm/proof-overrides';
 import { AuditTrail, ScoreCard } from '@/components/rm/care-score';
+import { RemarksThread } from '@/components/rm/care-remarks';
 
 const TASK_STATUS: Record<string, string> = {
   DONE: 'text-emerald-300',
@@ -42,6 +43,17 @@ function medCalendar(m: any) {
   else if (m.start_date) parts.push(`from ${m.start_date}`);
   if (m.end_date) parts.push(`until ${m.end_date}`);
   return parts.join(' ');
+}
+const UNCOVERED: Record<string, string> = { NO_CAREGIVER: 'No caregiver on duty', NEEDS_SC: 'Needs a Skilled Caretaker (the one on duty is Unskilled)' };
+const ITEM_KIND: Record<string, 'MEDICATION' | 'VITAL' | 'ACTIVITY'> = { medications: 'MEDICATION', vitals: 'VITAL', activities: 'ACTIVITY' };
+
+/** One time of a plan item, in its section. */
+function SlotChip({ time, section, byHand }: { time: string; section: string; byHand?: boolean }) {
+  return (
+    <span className={cn('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px]', section === 'NIGHT' ? 'bg-indigo-400/15 text-indigo-200' : 'bg-amber-400/15 text-amber-200')}>
+      {section === 'NIGHT' ? <Moon className="h-3 w-3" /> : <Sun className="h-3 w-3" />}{time}{byHand ? ' ✎' : ''}
+    </span>
+  );
 }
 const fmtWhen = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
@@ -83,6 +95,10 @@ export default function PlacementCarePage() {
   const [date, setDate] = useState(istToday());
   const [month, setMonth] = useState(istToday().slice(0, 7));
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<'DAY' | 'NIGHT'>(() => {
+    const h = new Date(Date.now() + 330 * 60_000).getUTCHours();
+    return h >= 8 && h < 20 ? 'DAY' : 'NIGHT';
+  });
   const qc = useQueryClient();
 
   // A placement is either a caretaker's (care plan) or a cook's (menu). The food
@@ -93,7 +109,8 @@ export default function PlacementCarePage() {
   const isCook = profile.isSuccess && profile.data?.series === 'COOK';
   const [editingFood, setEditingFood] = useState(false);
 
-  const day = useQuery({ queryKey: ['care-day', pid, date], queryFn: () => api.getCareDay(pid, date), enabled: isCare });
+  // The whole home's day: every caregiver's tasks, Day/Night, uncovered tasks, handovers (CARE_ROUTINES_PLAN R2/R6).
+  const day = useQuery({ queryKey: ['care-day', pid, date], queryFn: () => api.getCareHomeDay(pid, date), enabled: isCare });
   const history = useQuery({ queryKey: ['care-history', pid], queryFn: () => api.getCareHistory(pid), enabled: isCare });
   const menu = useQuery({ queryKey: ['care-menu', pid], queryFn: () => api.getPlacementMenu(pid), enabled: isCook });
   const meals = useQuery({
@@ -170,6 +187,8 @@ export default function PlacementCarePage() {
                 placementId={pid}
                 plan={p ?? null}
                 vitalTypes={plan.data?.vital_types ?? []}
+                sectionBounds={p?.section_bounds ?? plan.data?.home?.section_bounds}
+                caregivers={plan.data?.home?.caregivers ?? []}
                 onCancel={() => setEditing(false)}
                 onSaved={(data) => {
                   qc.setQueryData(['care-plan', pid], data);
@@ -191,20 +210,38 @@ export default function PlacementCarePage() {
                   {p.donts && <p>Don&apos;t: {p.donts}</p>}
                 </div>
                 <div className="space-y-1">
-                  <p className="text-xs font-semibold text-muted-foreground">Medicines</p>
-                  {(p.medications ?? []).length === 0 && <p className="text-muted-foreground">None</p>}
-                  {(p.medications ?? []).map((m: any) => (
-                    <p key={m.id}>
-                      {m.name} {m.dose}{m.unit ? ` ${m.unit}` : ''} · {m.times.join(', ')}{m.food_relation !== 'ANY' ? ` · ${m.food_relation.toLowerCase()} food` : ''}
-                      {medCalendar(m) && <span className="text-sky-300"> · {medCalendar(m)}</span>}
-                      {m.prescription_file_id && <span className="ml-1 text-xs text-emerald-300">· prescription</span>}
+                  {plan.data?.home?.caregivers?.length > 1 && (
+                    <p className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-xs text-sky-200">
+                      One plan for the whole home: {plan.data.home.caregivers.map((c: any) => `${c.staff_name}${c.duty ? ` (${c.duty})` : ''}${c.relief ? ' · relief' : ''}`).join(', ')}
                     </p>
-                  ))}
-                  <p className="pt-2 text-xs font-semibold text-muted-foreground">Checks & activities</p>
+                  )}
+                  {(p.applied_routines ?? []).length > 0 && (
+                    <p className="text-xs text-sky-300">Started from: {p.applied_routines.map((r: any) => `${r.name} v${r.version}`).join(', ')}</p>
+                  )}
                   {p.night_checks !== undefined && (
                     <p className="text-xs text-muted-foreground">Night checks: {p.night_checks === true ? 'on' : p.night_checks === false ? 'off' : 'automatic'}</p>
                   )}
-                  {[...(p.vitals ?? []).map((v: any) => `${v.label} · ${v.times.join(', ')}`), ...(p.activities ?? []).map((a: any) => `${a.title} · ${a.times.join(', ')}`)].map((t: string) => <p key={t}>{t}</p>)}
+                  {(['medications', 'vitals', 'activities'] as const).map((k) => (
+                    <div key={k} className="pt-1">
+                      <p className="text-xs font-semibold text-muted-foreground">{k === 'medications' ? 'Medicines' : k === 'vitals' ? 'Checks' : 'Activities'}</p>
+                      {(p[k] ?? []).length === 0 && <p className="text-muted-foreground">None</p>}
+                      {(p[k] ?? []).map((it: any) => (
+                        <div key={it.id} className="py-1">
+                          <p>
+                            {k === 'medications' ? `${it.name} ${it.dose}${it.unit ? ` ${it.unit}` : ''}${it.food_relation !== 'ANY' ? ` · ${it.food_relation.toLowerCase()} food` : ''}` : k === 'vitals' ? it.label : it.title}
+                            {k === 'medications' && medCalendar(it) && <span className="text-sky-300"> · {medCalendar(it)}</span>}
+                            {k === 'medications' && it.prescription_file_id && <span className="ml-1 text-xs text-emerald-300">· prescription</span>}
+                            {it.instructions && <span className="ml-1 text-xs text-muted-foreground">· {it.instructions}</span>}
+                            {it.notes && <span className="ml-1 text-xs text-muted-foreground">· {it.notes}</span>}
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap gap-1">
+                            {(it.slots ?? it.times.map((t: string) => ({ time: t, section: 'DAY' }))).map((sl: any) => <SlotChip key={sl.time} time={sl.time} section={sl.section} byHand={sl.set_by_hand} />)}
+                          </div>
+                          <RemarksThread placementId={pid} itemType={ITEM_KIND[k]} itemId={it.id} remarks={it.remarks ?? []} onChanged={() => plan.refetch()} />
+                        </div>
+                      ))}
+                    </div>
+                  ))}
                 </div>
                 {p.changes?.length > 0 && p.version > 1 && (
                   <div className="md:col-span-2 rounded-lg border border-white/10 bg-white/5 p-3 text-xs">
@@ -240,21 +277,54 @@ export default function PlacementCarePage() {
           )}
 
           <Section
-            title="Checklist"
+            title={(day.data?.caregivers ?? []).length > 1 ? 'Checklist · whole home' : 'Checklist'}
             right={<Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-9 w-40" />}
           >
-            {day.data && (
-              <p className="mb-3 text-xs text-muted-foreground">
-                {day.data.summary.done}/{day.data.summary.total} done · {day.data.summary.missed} missed · {day.data.summary.skipped} skipped
-                {day.data.summary.out_of_range ? ` · ${day.data.summary.out_of_range} reading(s) out of range` : ''}
-              </p>
+            {(day.data?.caregivers ?? []).length > 0 && (
+              <div className="mb-3 flex flex-wrap gap-2 text-xs">
+                {day.data.caregivers.map((c: any) => (
+                  <span key={c.placement_id} className={cn('rounded-md border px-2 py-1', c.on_duty_today ? 'border-emerald-500/40 text-emerald-200' : 'border-white/10 text-muted-foreground')}>
+                    {c.staff_name} · {c.duty ?? 'duty time not set'}{c.relief ? ' · relief' : ''}{c.relief && !c.on_duty_today ? ' (not in today)' : ''}
+                  </span>
+                ))}
+              </div>
             )}
+            {(day.data?.warnings ?? []).map((w: string, i: number) => (
+              <p key={i} className="mb-2 flex gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-xs text-amber-200"><AlertTriangle className="h-4 w-4 shrink-0" />{w}</p>
+            ))}
+            {(day.data?.uncovered ?? []).length > 0 && (
+              <div className="mb-3 rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-xs">
+                <p className="mb-1 font-semibold text-rose-200">Not covered today — nobody on duty will get these</p>
+                {day.data.uncovered.map((u: any, i: number) => (
+                  <p key={i}><span className="font-mono">{u.time}</span> {u.title} <span className="text-rose-300">· {UNCOVERED[u.reason] ?? u.reason}</span></p>
+                ))}
+              </div>
+            )}
+            <div className="mb-3 flex gap-2">
+              {(['DAY', 'NIGHT'] as const).map((sec) => {
+                const c = day.data?.sections?.[sec];
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setTab(sec)}
+                    aria-pressed={tab === sec}
+                    className={cn('inline-flex items-center gap-1 rounded-md border px-3 py-1 text-xs', tab === sec ? (sec === 'DAY' ? 'border-amber-400 bg-amber-400/15 text-amber-100' : 'border-indigo-400 bg-indigo-400/15 text-indigo-100') : 'border-white/10 text-muted-foreground')}
+                  >
+                    {sec === 'DAY' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                    {sec === 'DAY' ? 'Day' : 'Night'} {c ? `· ${c.done}/${c.total} done${c.missed ? ` · ${c.missed} missed` : ''}` : ''}
+                  </button>
+                );
+              })}
+            </div>
             <div className="divide-y divide-white/5">
-              {(day.data?.tasks ?? []).map((t: any) => (
+              {(day.data?.tasks ?? []).filter((t: any) => (t.section ?? 'DAY') === tab).map((t: any) => (
                 <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <div className="min-w-0">
                     <span className="mr-2 font-mono text-xs text-muted-foreground">{t.time}</span>
                     {t.title}
+                    {(day.data?.caregivers ?? []).length > 1 && t.staff_name && <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px]">{t.staff_name}</span>}
+                    {(t.remarks ?? []).length > 0 && <span className="ml-2 text-[10px] text-sky-300">{t.remarks.length} remark{t.remarks.length > 1 ? 's' : ''}</span>}
                     {t.value && (t.value.systolic || t.value.value !== undefined) && (
                       <span className={cn('ml-2 font-semibold', t.out_of_range ? 'text-rose-300' : 'text-emerald-300')}>
                         {t.value.systolic ? `${t.value.systolic}/${t.value.diastolic}` : t.value.value} {t.value.unit ?? ''}
@@ -277,19 +347,27 @@ export default function PlacementCarePage() {
                   <span className={cn('text-xs font-semibold', TASK_STATUS[t.status])}>{tc(t.status)}{t.value?.late ? ' (late)' : ''}</span>
                 </div>
               ))}
-              {day.data && day.data.tasks.length === 0 && <p className="py-2 text-sm text-muted-foreground">Nothing scheduled.</p>}
+              {day.data && day.data.tasks.filter((t: any) => (t.section ?? 'DAY') === tab).length === 0 && <p className="py-2 text-sm text-muted-foreground">Nothing scheduled in this section.</p>}
             </div>
-            {day.data?.report && (
+            {(day.data?.handovers ?? []).length > 0 && (
               <div className="mt-3 rounded-lg border border-white/10 bg-white/5 p-3 text-sm">
-                <p className="mb-1 text-xs font-semibold text-muted-foreground">Caretaker&apos;s report</p>
-                {day.data.report.meals?.map((m: any, i: number) => <p key={i}>{tc(m.meal || 'meal')}: {m.description} {m.quantity ? `(${m.quantity})` : ''}</p>)}
-                <p className="text-muted-foreground">
-                  {[day.data.report.fluid_intake_ml ? `Water ${day.data.report.fluid_intake_ml} ml` : null, day.data.report.sleep ? `Sleep: ${day.data.report.sleep}` : null, day.data.report.mood ? `Mood: ${day.data.report.mood}` : null].filter(Boolean).join(' · ')}
-                </p>
-                {day.data.report.notes && <p className="mt-1">{day.data.report.notes}</p>}
-                <div className="mt-2 flex gap-2">{(day.data.report.photo_file_ids ?? []).map((f: string) => <FileThumb key={f} id={f} kind="PHOTO" />)}</div>
+                <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-muted-foreground"><NotebookPen className="h-3.5 w-3.5" />Handover notes</p>
+                {day.data.handovers.map((h: any) => (
+                  <p key={h.id} className="text-xs"><span className="text-muted-foreground">{fmtWhen(h.created_at)} · {h.from?.name ?? 'Caregiver'} ({h.section === 'NIGHT' ? 'night' : 'day'}):</span> {h.text}</p>
+                ))}
               </div>
             )}
+            {(day.data?.per_caregiver ?? []).filter((c: any) => c.report).map((c: any) => (
+              <div key={c.placement_id} className="mt-3 rounded-lg border border-white/10 bg-white/5 p-3 text-sm">
+                <p className="mb-1 text-xs font-semibold text-muted-foreground">{c.staff_name ? `${c.staff_name}'s report` : 'Caretaker\'s report'}</p>
+                {c.report.meals?.map((m: any, i: number) => <p key={i}>{tc(m.meal || 'meal')}: {m.description} {m.quantity ? `(${m.quantity})` : ''}</p>)}
+                <p className="text-muted-foreground">
+                  {[c.report.fluid_intake_ml ? `Water ${c.report.fluid_intake_ml} ml` : null, c.report.sleep ? `Sleep: ${c.report.sleep}` : null, c.report.mood ? `Mood: ${c.report.mood}` : null].filter(Boolean).join(' · ')}
+                </p>
+                {c.report.notes && <p className="mt-1">{c.report.notes}</p>}
+                <div className="mt-2 flex gap-2">{(c.report.photo_file_ids ?? []).map((f: string) => <FileThumb key={f} id={f} kind="PHOTO" />)}</div>
+              </div>
+            ))}
           </Section>
 
           <ScoreCard placementId={pid} staffId={plan.data?.staff?.id} />
