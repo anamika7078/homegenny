@@ -29,7 +29,9 @@ const ACTION_ICONS: Record<string, React.ReactNode> = {
 
 interface AuditLogRow {
   id: string;
-  action: string;
+  action: string | null;
+  /** HRMS P0: rows may name a free event instead of an action. */
+  event?: string | null;
   entityType?: string | null;
   entityId?: string | null;
   metadata?: Record<string, unknown>;
@@ -70,7 +72,7 @@ export default function AuditTrailPage() {
     if (!search) return true;
     const q = search.toLowerCase();
     return (
-      log.action?.toLowerCase().includes(q) ||
+      (log.action ?? log.event ?? '').toLowerCase().includes(q) ||
       log.actor?.fullName?.toLowerCase().includes(q) ||
       log.entityType?.toLowerCase().includes(q) ||
       JSON.stringify(log.metadata ?? {}).toLowerCase().includes(q)
@@ -151,7 +153,7 @@ export default function AuditTrailPage() {
         ) : (
           <div className="divide-y divide-white/5">
             {filteredLogs.map((log) => {
-              const icon = ACTION_ICONS[log.action] || ACTION_ICONS.DEFAULT;
+              const icon = ACTION_ICONS[log.action ?? ''] || ACTION_ICONS.DEFAULT;
               return (
                 <div key={log.id} className="p-4 hover:bg-white/2 transition flex gap-4">
                   <div className="mt-1">
@@ -162,7 +164,7 @@ export default function AuditTrailPage() {
                   <div className="flex-1 space-y-1">
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-bold text-white tracking-wide">
-                        {log.action.replace(/_/g, ' ')}
+                        {(log.action ?? log.event ?? '—').replace(/_/g, ' ')}
                         {log.entityType && <span className="text-slate-500 font-normal"> · {log.entityType}</span>}
                       </p>
                       <div className="flex items-center gap-1.5 text-xs text-slate-500">

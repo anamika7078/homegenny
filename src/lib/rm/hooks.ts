@@ -157,14 +157,15 @@ function useInvalidateVerification(staffId: string) {
 
 export function useGenerateAadhaarOtp() {
   return useMutation({
-    mutationFn: (body: { aadhaar_number: string }) => api.generateAadhaarOtp(body),
+    // aadhaar_number may be left out with staff_id: the server uses the number on file (HRMS P0).
+    mutationFn: (body: { aadhaar_number?: string; staff_id?: string }) => api.generateAadhaarOtp(body),
   });
 }
 
 export function useVerifyAadhaarOtp(staffId: string) {
   const invalidate = useInvalidateVerification(staffId);
   return useMutation({
-    mutationFn: (body: { reference_id: string; otp: string; aadhaar_number: string }) =>
+    mutationFn: (body: { reference_id: string; otp: string; aadhaar_number?: string }) =>
       api.verifyAadhaarOtp({ ...body, staff_id: staffId }),
     onSuccess: invalidate,
   });

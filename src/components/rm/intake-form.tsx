@@ -14,6 +14,9 @@ import { SelectMenu, SelectMenuItem } from '@/components/ui/select-menu';
 import { useRouter } from 'next/navigation';
 import { useSeriesCatalog } from '@/lib/series';
 
+/** A value the server masked (HRMS P0), e.g. XXXX-XXXX-1234. */
+const isMasked = (v?: string | null) => !!v && /^[X•*]{4}/i.test(v.trim());
+
 const schema = z.object({
   full_name: z.string().min(2, 'Name required'),
   date_of_birth: z.string().min(1, 'DOB required'),
@@ -132,7 +135,9 @@ export function IntakeForm({
             date_of_birth: existingStaff.date_of_birth ? String(existingStaff.date_of_birth).slice(0, 10) : '',
             mobile: existingStaff.mobile,
             address: existingStaff.address ?? '',
-            aadhaar_number: existingStaff.aadhaar_number ?? '',
+            // HRMS P0: RMs see Aadhaar masked (XXXX-XXXX-1234). Never prefill
+            // the mask into an editable field; blank keeps the number on file.
+            aadhaar_number: isMasked(existingStaff.aadhaar_number) ? '' : existingStaff.aadhaar_number ?? '',
             emergency_contact_name: existingStaff.emergency_contact_name ?? '',
             emergency_contact_mobile: existingStaff.emergency_contact_mobile ?? '',
             hometown: meta.hometown ?? '',
@@ -229,6 +234,11 @@ export function IntakeForm({
         </Field>
         <Field label={completing ? 'Aadhaar (optional — S2 verifies it)' : 'Aadhaar'} error={errors.aadhaar_number?.message}>
           <Input {...register('aadhaar_number')} placeholder="12 digits" maxLength={12} />
+          {existingStaff && isMasked(existingStaff.aadhaar_number) && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              On file: {existingStaff.aadhaar_number}. Leave blank to keep it.
+            </p>
+          )}
         </Field>
         {completing && (
           <Field label="Gender" error={errors.gender?.message}>

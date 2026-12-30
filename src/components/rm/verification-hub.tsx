@@ -110,7 +110,11 @@ const inputCls =
   'w-full px-3 py-2 text-sm rounded-lg bg-white/5 border border-white/15 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-[#FF5A1F]/50';
 
 function AadhaarTrack({ staffId, track, staffName, staffAadhaar }: { staffId: string; track: VerificationTrack; staffName?: string; staffAadhaar?: string }) {
-  const [aadhaar, setAadhaar] = useState(staffAadhaar ?? '');
+  // HRMS P0: an RM gets the stored Aadhaar masked. Then the field starts empty
+  // and "Use Aadhaar on file" lets the server use the stored number.
+  const onFileMasked = !!staffAadhaar && /^[X•*]{4}/i.test(staffAadhaar.trim());
+  const [aadhaar, setAadhaar] = useState(onFileMasked ? '' : staffAadhaar ?? '');
+  const [useOnFile, setUseOnFile] = useState(false);
   const [otp, setOtp] = useState('');
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [reverify, setReverify] = useState(false);
@@ -157,18 +161,37 @@ function AadhaarTrack({ staffId, track, staffName, staffAadhaar }: { staffId: st
             onChange={(e) => setAadhaar(e.target.value.replace(/\D/g, ''))}
           />
           {generateOtp.isError && <p className="text-xs text-red-400">{generateOtp.error.message}</p>}
-          <Button
-            size="sm"
-            disabled={aadhaar.length !== 12 || generateOtp.isPending}
-            onClick={() =>
-              generateOtp.mutate(
-                { aadhaar_number: aadhaar },
-                { onSuccess: (res) => setReferenceId((res as { reference_id: string }).reference_id) },
-              )
-            }
-          >
-            {generateOtp.isPending ? 'Sending OTP…' : 'Send OTP'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={aadhaar.length !== 12 || generateOtp.isPending}
+              onClick={() => {
+                setUseOnFile(false);
+                generateOtp.mutate(
+                  { aadhaar_number: aadhaar, staff_id: staffId },
+                  { onSuccess: (res) => setReferenceId((res as { reference_id: string }).reference_id) },
+                );
+              }}
+            >
+              {generateOtp.isPending && !useOnFile ? 'Sending OTP…' : 'Send OTP'}
+            </Button>
+            {onFileMasked && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={generateOtp.isPending}
+                onClick={() => {
+                  setUseOnFile(true);
+                  generateOtp.mutate(
+                    { staff_id: staffId },
+                    { onSuccess: (res) => setReferenceId((res as { reference_id: string }).reference_id) },
+                  );
+                }}
+              >
+                {generateOtp.isPending && useOnFile ? 'Sending OTP…' : `Use Aadhaar on file (${staffAadhaar})`}
+              </Button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="space-y-2">
@@ -186,7 +209,7 @@ function AadhaarTrack({ staffId, track, staffName, staffAadhaar }: { staffId: st
               disabled={otp.length < 4 || verifyOtp.isPending}
               onClick={() =>
                 verifyOtp.mutate(
-                  { reference_id: referenceId, otp, aadhaar_number: aadhaar },
+                  { reference_id: referenceId, otp, ...(useOnFile ? {} : { aadhaar_number: aadhaar }) },
                   { onSuccess: () => { setReverify(false); setReferenceId(null); setOtp(''); } },
                 )
               }

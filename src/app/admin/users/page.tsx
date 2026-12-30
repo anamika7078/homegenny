@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
 import { api } from '@/lib/api/client';
-import { Search, Plus, Edit2, ShieldBan, ShieldCheck, Mail, Phone, MapPin, Eye, EyeOff } from 'lucide-react';
+import { Search, Plus, Edit2, ShieldBan, ShieldCheck, Mail, Phone, MapPin, Eye, EyeOff, KeyRound } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { SelectMenu, SelectMenuItem } from '@/components/ui/select-menu';
 
@@ -85,6 +85,21 @@ export default function AdminUsersPage() {
       queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
     },
     onError: (error: any) => toast.error(error.message || "Failed to deactivate user")
+  });
+
+  // HRMS P0: clear a user's authenticator (lost or new phone). They scan a new
+  // QR at their next login. Needs a reason; logged as TWO_FA_RESET.
+  const [resetTarget, setResetTarget] = useState<any>(null);
+  const [resetReason, setResetReason] = useState('');
+  const reset2faMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api.resetUser2fa(id, reason),
+    onSuccess: () => {
+      toast.success('2FA reset. The user will scan a new QR code at their next login.');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      setResetTarget(null);
+      setResetReason('');
+    },
+    onError: (error: any) => toast.error(error.message || 'Could not reset 2FA'),
   });
 
   const filteredUsers = users.filter((u: any) => 
@@ -212,6 +227,9 @@ export default function AdminUsersPage() {
                           )}
                         </td>
                         <td className="px-6 py-4">
+                          {user.two_factor_enabled && (
+                            <Badge variant="outline" className="mb-1 border-sky-800/50 text-sky-300 text-[10px] w-max">2FA on</Badge>
+                          )}
                           {user.isActive ? (
                             <Badge className="bg-emerald-950/60 text-emerald-300 border border-emerald-800/40 shadow-sm flex items-center gap-1 w-max">
                               <ShieldCheck className="h-3 w-3" /> Active
@@ -226,6 +244,11 @@ export default function AdminUsersPage() {
                           <Button variant="ghost" size="sm" onClick={() => openEditModal(user)} className="text-blue-400 hover:bg-blue-950/40 mr-2">
                             <Edit2 className="h-4 w-4" />
                           </Button>
+                          {user.two_factor_enabled && (
+                            <Button variant="ghost" size="sm" title="Reset 2FA" aria-label={`Reset 2FA for ${user.fullName}`} onClick={() => { setResetTarget(user); setResetReason(''); }} className="text-sky-400 hover:bg-sky-950/40 mr-2">
+                              <KeyRound className="h-4 w-4" />
+                            </Button>
+                          )}
                           {user.isActive && (
                             <Button variant="ghost" size="sm" onClick={() => deactivateMutation.mutate(user.id)} className="text-rose-400 hover:bg-rose-950/40">
                               <ShieldBan className="h-4 w-4" />
@@ -452,6 +475,29 @@ export default function AdminUsersPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={!!resetTarget} onClose={() => setResetTarget(null)} title="Reset 2FA">
+        <div className="space-y-4 pt-4 text-[#E8EDF8]">
+          <p className="text-sm text-[#8D9AB5]">
+            {resetTarget?.fullName} ({resetTarget?.phone}) will set up the authenticator app again at their next login.
+            Use this when their phone is lost or changed. They are not signed out.
+          </p>
+          <div className="space-y-2">
+            <label htmlFor="reset-2fa-reason" className="text-sm font-medium text-[#8D9AB5]">Reason (required)</label>
+            <Input id="reset-2fa-reason" value={resetReason} onChange={(e) => setResetReason(e.target.value)} placeholder="e.g. Phone lost, confirmed on call" />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setResetTarget(null)} className="border-border hover:bg-[#1C2740] hover:text-white">Cancel</Button>
+            <Button
+              type="button"
+              disabled={resetReason.trim().length < 5 || reset2faMutation.isPending}
+              onClick={() => reset2faMutation.mutate({ id: resetTarget.id, reason: resetReason.trim() })}
+            >
+              {reset2faMutation.isPending ? 'Resetting…' : 'Reset 2FA'}
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

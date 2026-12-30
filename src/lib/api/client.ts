@@ -479,6 +479,13 @@ export interface ApiClient {
   setClientHomeLocation(clientId: string, body: { lat: number; lng: number }): Promise<any>;
   // Care proof settings (Admin)
   getCareSettings(): Promise<any>;
+  // Security (HRMS P0, Admin)
+  getSecurityPolicy(): Promise<any>;
+  updateSecurityPolicy(body: Record<string, unknown>): Promise<any>;
+  getSecurityPolicyHistory(params?: { page?: number; limit?: number }): Promise<any>;
+  getLoginHistory(params?: { userId?: string; role?: string; success?: string; q?: string; from?: string; to?: string; page?: number; limit?: number }): Promise<any>;
+  getMyLoginHistory(params?: { limit?: number }): Promise<any>;
+  resetUser2fa(userId: string, reason: string): Promise<any>;
   updateCareSettings(body: Record<string, unknown>): Promise<any>;
   /** Staff who self-registered from the app and have no RM yet. */
   listUnassignedStaff(): Promise<any>;
@@ -490,8 +497,8 @@ export interface ApiClient {
 
   // Verification (S2)
   getVerificationStatus(staffId: string): Promise<any>;
-  generateAadhaarOtp(body: { aadhaar_number: string }): Promise<any>;
-  verifyAadhaarOtp(body: { reference_id: string; otp: string; aadhaar_number: string; staff_id: string }): Promise<any>;
+  generateAadhaarOtp(body: { aadhaar_number?: string; staff_id?: string }): Promise<any>;
+  verifyAadhaarOtp(body: { reference_id: string; otp: string; aadhaar_number?: string; staff_id: string }): Promise<any>;
   verifyDL(body: { dl_number: string; dob: string; staff_id: string }): Promise<any>;
   checkEchallan(dlNumber: string, staffId: string): Promise<any>;
   submitPoliceVerification(staffId: string, body?: { notes?: string }): Promise<any>;
@@ -515,7 +522,7 @@ export interface ApiClient {
   /** @deprecated Alias for queuePayrollBatch — /payroll/trigger does not exist on backend */
   triggerPayroll(month: number, year: number): Promise<any>;
 
-  getAuditLogs(params?: { limit?: number; page?: number; action?: string; actorId?: string }): Promise<any>;
+  getAuditLogs(params?: { limit?: number; page?: number; action?: string; actorId?: string; event?: string; entityType?: string; entityId?: string }): Promise<any>;
   getAlarms(params?: { severity?: string; category?: string; status?: string }): Promise<any>;
 
   // ── Finance Role APIs ──────────────────────────────────────────────────────
@@ -1148,6 +1155,12 @@ export const api: ApiClient = {
   searchDishes: (params) => apiClient.get('/care/dishes', { params }),
   setClientHomeLocation: (clientId, body) => apiClient.patch(`/rm/clients/${clientId}/home-location`, body),
   getCareSettings: () => apiClient.get('/admin/care-settings'),
+  getSecurityPolicy: () => apiClient.get('/security/policy'),
+  updateSecurityPolicy: (body) => apiClient.put('/security/policy', body),
+  getSecurityPolicyHistory: (params) => apiClient.get('/security/policy/history', { params }),
+  getLoginHistory: (params) => apiClient.get('/security/login-history', { params }),
+  getMyLoginHistory: (params) => apiClient.get('/security/my-login-history', { params }),
+  resetUser2fa: (userId, reason) => apiClient.post(`/security/users/${userId}/reset-2fa`, { reason }),
   updateCareSettings: (body) => apiClient.put('/admin/care-settings', body),
   listUnassignedStaff: () => apiClient.get('/rm/unassigned-staff'),
   claimStaff: (staffId) => apiClient.post(`/rm/unassigned-staff/${staffId}/claim`),
@@ -1442,7 +1455,7 @@ export const api: ApiClient = {
 
   listUsers: (params?: Record<string, unknown>) => apiClient.get('/admin/users', { params }),
   createUser: (body: Record<string, unknown>) => apiClient.post('/admin/users/create', body),
-  getAuditLogs: (params?: { limit?: number; page?: number; action?: string; actorId?: string }) =>
+  getAuditLogs: (params?: { limit?: number; page?: number; action?: string; actorId?: string; event?: string; entityType?: string; entityId?: string }) =>
     apiClient.get('/audit/logs', { params }),
   getAlarms: (params?: { severity?: string; category?: string; status?: string }) =>
     apiClient.get('/alarms', { params }),

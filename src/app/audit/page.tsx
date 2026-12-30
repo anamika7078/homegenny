@@ -36,7 +36,7 @@ export default function AuditLogsPage() {
                 <Card key={String(log.id)} className="bg-card border-border/50">
                   <CardContent className="p-4 flex justify-between gap-4">
                     <div>
-                      <p className="text-sm font-semibold text-foreground">{String(log.action)}</p>
+                      <p className="text-sm font-semibold text-foreground">{String(log.action ?? log.event ?? '—')}</p>
                       <p className="text-xs text-secondary-foreground">
                         {String(log.entityType ?? '')} {String(log.entityId ?? '').slice(0, 8)}
                       </p>

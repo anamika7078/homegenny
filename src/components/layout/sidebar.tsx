@@ -38,6 +38,8 @@ import {
   Navigation,
   Building2,
   X,
+  Lock,
+  KeyRound,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -298,6 +300,8 @@ const ADMIN_NAV: NavSection[] = [
     items: [
       { href: '/admin/analytics', label: 'Analytics', icon: BarChart2 },
       { href: '/admin/audit-logs', label: 'Audit Logs', icon: FileText },
+      { href: '/admin/security', label: 'Security', icon: Lock },
+      { href: '/admin/login-history', label: 'Login History', icon: KeyRound },
       { href: '/admin/privacy', label: 'Account deletions', icon: ShieldCheck },
       { href: '/admin/system-health', label: 'System Health', icon: Activity },
     ],
