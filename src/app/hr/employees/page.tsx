@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { Spinner } from '@/components/ui/loading';
-import { Users, Plus, FileText, LogOut, DollarSign } from 'lucide-react';
+import { Users, Plus, FileText, LogOut, DollarSign, Upload, Download, UserPlus } from 'lucide-react';
+import { hrmsApi, saveBlob } from '@/lib/api/hrms';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { unwrapItems } from '@/lib/hr/utils';
@@ -59,7 +60,7 @@ export default function HrEmployeesPage() {
         notes: exitForm.notes.trim() || undefined,
       });
       toast.success(
-        `${exitModal.fullName} marked as Resigned (${exitForm.channel === 'ONLINE' ? 'Online' : 'Offline'} exit)`,
+        `${exitModal.fullName} marked as Exited (${exitForm.channel === 'ONLINE' ? 'Online' : 'Offline'} exit)`,
       );
       setExitModal(null);
       queryClient.invalidateQueries({ queryKey: ['employees', 'hr'] });
@@ -201,12 +202,37 @@ export default function HrEmployeesPage() {
             candidate who reached S5_DEPLOY, so the first step is choosing that
             person. See ONE_STAFF_MODEL_PLAN.md §F4.
           */}
+          {/* HRMS P1: export (masked by role, logged), bulk upload and direct add for office staff. */}
+          <button
+            onClick={async () => {
+              try { saveBlob(await hrmsApi.exportEmployees({ status: 'working' }), `employees_${todayIso()}.xlsx`); }
+              catch (e) { toast.error((e as Error).message || 'Export failed'); }
+            }}
+            className="hidden sm:flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
+          >
+            <Download className="h-4 w-4 text-sky-400" />
+            Export
+          </button>
+          <Link
+            href="/hr/employees/import"
+            className="hidden sm:flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
+          >
+            <Upload className="h-4 w-4 text-amber-400" />
+            Bulk upload
+          </Link>
+          <Link
+            href="/hr/employees/create"
+            className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
+          >
+            <UserPlus className="h-4 w-4" />
+            Add office employee
+          </Link>
           <Link
             href="/hr/onboarding"
             className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
           >
             <Plus className="h-4 w-4" />
-            Onboard Employee
+            Onboard field staff
           </Link>
         </div>
       </div>
@@ -243,8 +269,8 @@ export default function HrEmployeesPage() {
             </thead>
             <tbody>
               {employees.map((emp: any) => {
-                const isActive = emp.status === 'Active';
-                const isResigned = emp.status === 'Resigned';
+                const isActive = ['Active', 'Probation', 'Confirmed', 'Notice Period', 'On Leave'].includes(emp.status);
+                const isResigned = ['Resigned', 'Exited'].includes(emp.status);
                 return (
                   <tr key={emp.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
                     <td className="px-4 py-3 text-secondary-foreground">{emp.employeeId ?? '—'}</td>

@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/loading';
 import { unwrapItems } from '@/lib/hr/utils';
 import { SERIES_LABELS } from '@/lib/rm/constants';
 import { UserCheck, AlertTriangle, Search } from 'lucide-react';
+import { BackfillCard } from '@/components/hrms/backfill-card';
 import { DocumentUploadStep } from './components/document-upload-step';
 import toast from 'react-hot-toast';
 
@@ -401,6 +402,8 @@ export default function HrOnboardingPage() {
           </div>
         </div>
       )}
+
+      <BackfillCard />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">

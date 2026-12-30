@@ -220,6 +220,9 @@ const HR_NAV: NavSection[] = [
     items: [
       { href: '/hr/employees', label: 'Employees', icon: Users },
       { href: '/hr/payroll', label: 'Salary Slips', icon: DollarSign },
+      { href: '/hr/approvals', label: 'Approvals', icon: ClipboardCheck },
+      { href: '/hr/org', label: 'Organisation', icon: Building2 },
+      { href: '/hr/settings', label: 'HR settings', icon: ShieldCheck },
     ],
   },
   {
@@ -301,6 +304,7 @@ const ADMIN_NAV: NavSection[] = [
       { href: '/admin/analytics', label: 'Analytics', icon: BarChart2 },
       { href: '/admin/audit-logs', label: 'Audit Logs', icon: FileText },
       { href: '/admin/security', label: 'Security', icon: Lock },
+      { href: '/hr/org', label: 'Organisation', icon: Building2 },
       { href: '/admin/login-history', label: 'Login History', icon: KeyRound },
       { href: '/admin/privacy', label: 'Account deletions', icon: ShieldCheck },
       { href: '/admin/system-health', label: 'System Health', icon: Activity },

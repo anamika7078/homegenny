@@ -343,6 +343,8 @@ export default function AdminUsersPage() {
                 <SelectMenuItem value="TRAINER">Trainer</SelectMenuItem>
                 <SelectMenuItem value="ASSESSOR">Assessor</SelectMenuItem>
                 <SelectMenuItem value="SUPPORT">Support</SelectMenuItem>
+                <SelectMenuItem value="HR">HR</SelectMenuItem>
+                <SelectMenuItem value="EMPLOYEE">Employee (office, app only)</SelectMenuItem>
               </SelectMenu>
             </div>
             <div className="space-y-2">
@@ -449,6 +451,8 @@ export default function AdminUsersPage() {
                 <SelectMenuItem value="TRAINER">Trainer</SelectMenuItem>
                 <SelectMenuItem value="ASSESSOR">Assessor</SelectMenuItem>
                 <SelectMenuItem value="SUPPORT">Support</SelectMenuItem>
+                <SelectMenuItem value="HR">HR</SelectMenuItem>
+                <SelectMenuItem value="EMPLOYEE">Employee (office, app only)</SelectMenuItem>
               </SelectMenu>
             </div>
             <div className="space-y-2">

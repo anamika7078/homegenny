@@ -23,9 +23,15 @@ import {
   History,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { EmployeeRecordTab, FamilyTab, JobHistoryTab } from '@/components/hrms/employee-record';
+import { Contact as IdCard, Users as UsersIcon, ListOrdered } from 'lucide-react';
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: User },
+  // HRMS P1
+  { key: 'record', label: 'Employee record', icon: IdCard },
+  { key: 'family', label: 'Family & nominees', icon: UsersIcon },
+  { key: 'jobhistory', label: 'Job history', icon: ListOrdered },
   { key: 'attendance', label: 'Attendance', icon: Calendar },
   { key: 'salary', label: 'Salary & Payslips', icon: DollarSign },
   { key: 'documents', label: 'Documents', icon: FileText },
@@ -113,9 +119,9 @@ export default function HrEmployeeDetailPage() {
         <div className="flex items-center gap-2">
           <span
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-              employee.status === 'Active'
+              ['Active', 'Confirmed', 'Probation'].includes(employee.status)
                 ? 'bg-emerald-500/15 text-emerald-300'
-                : employee.status === 'Resigned'
+                : ['Resigned', 'Exited', 'Suspended'].includes(employee.status)
                   ? 'bg-red-500/15 text-red-300'
                   : 'bg-white/10 text-secondary-foreground'
             }`}
@@ -152,6 +158,9 @@ export default function HrEmployeeDetailPage() {
       </div>
 
       {tab === 'overview' && <OverviewTab employee={employee} pipeline={pipeline} />}
+      {tab === 'record' && <EmployeeRecordTab employeeId={employee.id} />}
+      {tab === 'family' && <FamilyTab employeeId={employee.id} />}
+      {tab === 'jobhistory' && <JobHistoryTab employeeId={employee.id} />}
       {tab === 'attendance' && (
         <AttendanceTab employee={employee} pipeline={pipeline} queryClient={queryClient} />
       )}
